@@ -1,0 +1,20 @@
+{
+  "name": "glomac-workforce-suite",
+  "private": true,
+  "description": "A monorepo for the Glomac Workforce Suite",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:website": "npm run dev -w website",
+    "build:website": "npm run build -w website",
+    "start:website": "npm run start -w website",
+    "lint:website": "npm run lint -w website",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "seed": "npm run seed -w @workforce/db"
+  }
+}

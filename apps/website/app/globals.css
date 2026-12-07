@@ -1,0 +1,14 @@
+@import "tailwindcss";
+@import "@workforce/ui/theme.css";
+
+/* Let Tailwind see the class names used inside the shared UI package. */
+@source "../../../packages/ui/src";
+
+html { scroll-behavior: smooth; }
+
+/* Leave room for the sticky header when jumping to a section. */
+:target { scroll-margin-top: 96px; }
+
+@media print {
+  .no-print { display: none !important; }
+}

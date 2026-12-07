@@ -1,0 +1,555 @@
+import mongoose, { Schema, type InferSchemaType, type Model, type Types } from "mongoose";
+
+const { ObjectId } = Schema.Types;
+const opts = { timestamps: true } as const;
+
+function mk<S extends Schema>(name: string, schema: S) {
+  type T = InferSchemaType<S>;
+  return (mongoose.models[name] as Model<T> | undefined) ?? mongoose.model<T>(name, schema);
+}
+
+export type WithId<T> = T & { _id: Types.ObjectId };
+
+/* ───────────── Constants ───────────── */
+
+export const STAFF_TYPES = ["full_time", "contract", "part_time", "casual", "intern", "nysc", "apprentice", "consultant"] as const;
+export type StaffType = (typeof STAFF_TYPES)[number];
+export const STAFF_TYPE_LABEL: Record<StaffType, string> = {
+  full_time: "Full-time", contract: "Contract", part_time: "Part-time", casual: "Casual",
+  intern: "Intern", nysc: "NYSC", apprentice: "Apprentice", consultant: "Consultant",
+};
+export const ROLES = ["owner", "hr", "manager", "employee", "intern", "auditor", "glomac_admin"] as const;
+export type Role = (typeof ROLES)[number];
+export const MODULES = ["people", "hiring", "interns", "leave", "attendance", "payroll", "performance", "training", "projects", "messages", "meetings", "reports", "coop"] as const;
+export const PAYROLL_STEPS = ["draft", "hr_checked", "finance_checked", "owner_approved", "paid"] as const;
+export const JOB_STAGES = ["applied", "screening", "interview", "offer", "hired", "rejected"] as const;
+export const INTERN_STAGES = ["applied", "screening", "chat", "shortlisted", "accepted", "confirmed", "rejected"] as const;
+
+/* ───────────── Glomac-level ───────────── */
+
+const planSchema = new Schema({
+  key: { type: String, required: true, unique: true },
+  name: { type: String, required: true },
+  minPeople: { type: Number, default: 0 },
+  maxPeople: { type: Number, default: 0 },
+  priceMonthly: { type: Number, default: 0 },
+  priceYearly: { type: Number, default: 0 },
+  features: { type: [String], default: [] },
+  active: { type: Boolean, default: true },
+}, opts);
+export const Plan = mk("Plan", planSchema);
+
+const companySchema = new Schema({
+  name: { type: String, required: true },
+  slug: { type: String, required: true, unique: true },
+  initials: { type: String, default: "CO" },
+  colors: {
+    primary: { type: String, default: "#14213D" },
+    accent: { type: String, default: "#1F7A70" },
+    highlight: { type: String, default: "#E9B949" },
+  },
+  industry: { type: String, default: "" },
+  size: { type: String, default: "" },
+  address: { type: String, default: "" },
+  state: { type: String, default: "Lagos" },
+  rcNumber: { type: String, default: "" },
+  // Shown on the company's public careers page
+  careersHeadline: { type: String, default: "" },
+  careersIntro: { type: String, default: "" },
+  about: { type: String, default: "" },
+  tin: { type: String, default: "" },
+  email: { type: String, default: "" },
+  phone: { type: String, default: "" },
+  planKey: { type: String, default: "free" },
+  billing: { type: String, enum: ["monthly", "yearly"], default: "monthly" },
+  status: { type: String, enum: ["trial", "active", "read_only", "suspended"], default: "trial" },
+  trialEndsAt: { type: Date },
+  setupStep: { type: Number, default: 0 },
+  setupDone: { type: Boolean, default: false },
+  modules: { type: [String], default: [...MODULES].filter((m) => m !== "coop") },
+  isGlomac: { type: Boolean, default: false },
+  departments: { type: [String], default: [] },
+  locations: { type: [String], default: [] },
+  leaveTypes: {
+    type: [{ key: String, name: String, days: Number, paid: Boolean }],
+    default: [
+      { key: "annual", name: "Annual leave", days: 20, paid: true },
+      { key: "sick", name: "Sick leave", days: 10, paid: true },
+      { key: "casual", name: "Casual leave", days: 5, paid: true },
+      { key: "maternity", name: "Maternity leave", days: 84, paid: true },
+      { key: "unpaid", name: "Unpaid leave", days: 30, paid: false },
+    ],
+  },
+  reviewCriteria: {
+    type: [String],
+    default: ["Quality of work", "Punctuality and attendance", "Learning and initiative", "Teamwork", "Communication", "Professional conduct"],
+  },
+  approvalChains: {
+    type: [{ kind: String, steps: [String] }],
+    default: [
+      { kind: "leave", steps: ["Line manager", "HR"] },
+      { kind: "payroll", steps: ["HR", "Finance", "Owner"] },
+      { kind: "hiring", steps: ["Hiring manager", "HR", "Owner"] },
+    ],
+  },
+  security: {
+    twoFactor: { type: Boolean, default: false },
+    sessionHours: { type: Number, default: 12 },
+    allowGlomacSupport: { type: Boolean, default: false },
+  },
+  integrations: { type: [String], default: [] },
+}, opts);
+export const Company = mk("Company", companySchema);
+export type CompanyDoc = WithId<InferSchemaType<typeof companySchema>>;
+
+const userSchema = new Schema({
+  email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+  name: { type: String, required: true },
+  passwordHash: { type: String, default: "" },
+  role: { type: String, enum: ROLES, required: true },
+  companyId: { type: ObjectId, ref: "Company", index: true },
+  employeeId: { type: ObjectId, ref: "Employee" },
+  status: { type: String, enum: ["active", "invited", "disabled"], default: "active" },
+  inviteToken: { type: String, index: true },
+  resetToken: { type: String, index: true },
+  resetExpires: { type: Date },
+  lastLoginAt: { type: Date },
+}, opts);
+export const User = mk("User", userSchema);
+export type UserDoc = WithId<InferSchemaType<typeof userSchema>>;
+
+/* ───────────── People ───────────── */
+
+const employeeSchema = new Schema({
+  companyId: { type: ObjectId, ref: "Company", required: true, index: true },
+  staffNo: { type: String, required: true },
+  name: { type: String, required: true },
+  email: { type: String, default: "" },
+  phone: { type: String, default: "" },
+  staffType: { type: String, enum: STAFF_TYPES, default: "full_time" },
+  jobTitle: { type: String, default: "" },
+  department: { type: String, default: "" },
+  location: { type: String, default: "Lagos HQ" },
+  managerId: { type: ObjectId, ref: "Employee" },
+  mentorId: { type: ObjectId, ref: "Employee" },
+  startDate: { type: Date },
+  endDate: { type: Date },
+  status: { type: String, enum: ["active", "on_leave", "probation", "exited"], default: "active" },
+  monthlyGross: { type: Number, default: 0 },
+  bankName: { type: String, default: "" },
+  accountLast4: { type: String, default: "" },
+  pfa: { type: String, default: "" },
+  dateOfBirth: { type: Date },
+  address: { type: String, default: "" },
+  emergencyContact: { type: String, default: "" },
+  kioskPin: { type: String, default: "" },
+  leaveTaken: { type: Map, of: Number, default: {} },
+  documents: { type: [{ name: String, kind: String, size: String, uploadedAt: Date }], default: [] },
+  // Interns, NYSC, trainees
+  cohortId: { type: ObjectId, ref: "Cohort" },
+  school: { type: String, default: "" },
+  course: { type: String, default: "" },
+  stipend: { type: Number, default: 0 },
+  supervisor: { name: String, email: String, token: String },
+  rotations: { type: [{ department: String, mentorId: { type: ObjectId, ref: "Employee" }, startWeek: Number, endWeek: Number }], default: [] },
+  evaluation: {
+    ratings: { type: Map, of: Number },
+    overall: Number, strengths: String, improve: String, recommendation: String, by: String, at: Date,
+  },
+  selfAssessment: { workedOn: String, skills: String, improve: String, ratings: { type: Map, of: Number }, at: Date },
+  forms: { type: [{ name: String, detail: String, companySignedAt: Date, companySignedBy: String, schoolSignedAt: Date, uploaded: Boolean }], default: [] },
+  exitChecklist: { type: [{ label: String, detail: String, done: Boolean }], default: [] },
+  completedAt: { type: Date },
+  certificateId: { type: ObjectId, ref: "Certificate" },
+}, opts);
+employeeSchema.index({ companyId: 1, staffNo: 1 }, { unique: true });
+export const Employee = mk("Employee", employeeSchema);
+export type EmployeeDoc = WithId<InferSchemaType<typeof employeeSchema>>;
+
+const cohortSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  name: { type: String, required: true },
+  kind: { type: String, enum: ["siwes", "nysc", "graduate", "apprentice"], default: "siwes" },
+  start: Date, end: Date,
+  weeks: { type: Number, default: 24 },
+  status: { type: String, enum: ["planned", "active", "finishing", "done"], default: "active" },
+}, opts);
+export const Cohort = mk("Cohort", cohortSchema);
+
+const logbookSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  employeeId: { type: ObjectId, ref: "Employee", required: true, index: true },
+  week: { type: Number, required: true },
+  weekStart: Date,
+  days: { type: [{ date: Date, text: String, hours: Number }], default: [] },
+  submittedAt: Date,
+  mentorSignedAt: Date, mentorName: String, mentorComment: String,
+  schoolSignedAt: Date, schoolComment: String,
+}, opts);
+export const Logbook = mk("Logbook", logbookSchema);
+
+/* ───────────── Time and leave ───────────── */
+
+const leaveSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  employeeId: { type: ObjectId, ref: "Employee", required: true, index: true },
+  type: { type: String, required: true },
+  start: { type: Date, required: true },
+  end: { type: Date, required: true },
+  days: { type: Number, required: true },
+  reason: { type: String, default: "" },
+  status: { type: String, enum: ["pending", "approved", "rejected", "cancelled"], default: "pending" },
+  decidedBy: String, decidedAt: Date, comment: String,
+}, opts);
+export const LeaveRequest = mk("LeaveRequest", leaveSchema);
+
+const attendanceSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  employeeId: { type: ObjectId, ref: "Employee", required: true },
+  date: { type: String, required: true }, // YYYY-MM-DD
+  clockIn: Date, clockOut: Date,
+  method: { type: String, enum: ["kiosk", "app", "location", "manual"], default: "kiosk" },
+  late: { type: Boolean, default: false },
+}, opts);
+attendanceSchema.index({ companyId: 1, employeeId: 1, date: 1 }, { unique: true });
+export const Attendance = mk("Attendance", attendanceSchema);
+
+const timesheetSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  employeeId: { type: ObjectId, ref: "Employee", required: true },
+  weekStart: { type: String, required: true },
+  entries: { type: [{ day: String, hours: Number, projectId: { type: ObjectId, ref: "Project" }, note: String }], default: [] },
+  totalHours: { type: Number, default: 0 },
+  status: { type: String, enum: ["draft", "submitted", "approved", "rejected"], default: "draft" },
+  decidedBy: String,
+}, opts);
+export const Timesheet = mk("Timesheet", timesheetSchema);
+
+/* ───────────── Payroll ───────────── */
+
+const salaryStructureSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  name: { type: String, required: true },
+  staffTypes: { type: [String], default: [] },
+  basicPct: { type: Number, default: 50 },
+  housingPct: { type: Number, default: 25 },
+  transportPct: { type: Number, default: 15 },
+  otherPct: { type: Number, default: 10 },
+  pension: { type: Boolean, default: true },
+  nhf: { type: Boolean, default: true },
+  wht: { type: Boolean, default: false },
+}, opts);
+export const SalaryStructure = mk("SalaryStructure", salaryStructureSchema);
+
+const payrollRunSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  period: { type: String, required: true }, // YYYY-MM
+  status: { type: String, enum: PAYROLL_STEPS, default: "draft" },
+  headcount: { type: Number, default: 0 },
+  gross: { type: Number, default: 0 },
+  deductions: { type: Number, default: 0 },
+  net: { type: Number, default: 0 },
+  paye: { type: Number, default: 0 },
+  pension: { type: Number, default: 0 },
+  payDate: Date,
+  history: { type: [{ step: String, by: String, at: Date }], default: [] },
+}, opts);
+payrollRunSchema.index({ companyId: 1, period: 1 }, { unique: true });
+export const PayrollRun = mk("PayrollRun", payrollRunSchema);
+
+const payslipSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  runId: { type: ObjectId, ref: "PayrollRun", required: true, index: true },
+  employeeId: { type: ObjectId, ref: "Employee", required: true, index: true },
+  period: { type: String, required: true },
+  gross: Number, basic: Number, housing: Number, transport: Number, other: Number,
+  paye: Number, pension: Number, nhf: Number, wht: Number, coop: { type: Number, default: 0 },
+  net: Number,
+  paidAt: Date,
+}, opts);
+export const Payslip = mk("Payslip", payslipSchema);
+
+/* ───────────── Hiring ───────────── */
+
+const jobSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  title: { type: String, required: true },
+  department: { type: String, default: "" },
+  location: { type: String, default: "" },
+  staffType: { type: String, enum: STAFF_TYPES, default: "full_time" },
+  isInternship: { type: Boolean, default: false },
+  description: { type: String, default: "" },
+  requirements: { type: [String], default: [] },
+  salaryRange: { type: String, default: "" },
+  places: { type: Number, default: 1 },
+  status: { type: String, enum: ["draft", "open", "closed"], default: "draft" },
+  closesAt: Date,
+  startDate: Date,
+  durationMonths: Number,
+}, opts);
+export const Job = mk("Job", jobSchema);
+
+const applicationSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  jobId: { type: ObjectId, ref: "Job", index: true },
+  isInternship: { type: Boolean, default: false },
+  name: { type: String, required: true },
+  email: { type: String, required: true },
+  phone: { type: String, default: "" },
+  location: { type: String, default: "" },
+  stage: { type: String, default: "applied" },
+  source: { type: String, default: "Careers page" },
+  cvName: { type: String, default: "" },
+  coverNote: { type: String, default: "" },
+  experience: { type: String, default: "" },
+  reference: { type: String },
+  notes: { type: [{ by: String, text: String, rating: Number, at: Date }], default: [] },
+  // Internship fields
+  school: String, course: String, level: String, matricNo: String,
+  internshipType: String, durationMonths: Number, startDate: Date, endDate: Date,
+  departmentWanted: String,
+  letterUploaded: { type: Boolean, default: false },
+  supervisor: { name: String, email: String, phone: String },
+  acceptance: {
+    department: String, mentorId: { type: ObjectId, ref: "Employee" }, start: Date, end: Date, stipend: Number,
+    letterRef: String, sentAt: Date, acceptedAt: Date, declinedAt: Date, token: String,
+  },
+  schoolConfirmedAt: Date,
+  supervisorToken: String,
+}, opts);
+export const Application = mk("Application", applicationSchema);
+export type ApplicationDoc = WithId<InferSchemaType<typeof applicationSchema>>;
+
+const interviewSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  applicationId: { type: ObjectId, ref: "Application", required: true },
+  at: { type: Date, required: true },
+  kind: { type: String, default: "Panel interview" },
+  place: { type: String, default: "Google Meet" },
+  panel: { type: [{ type: ObjectId, ref: "Employee" }], default: [] },
+  scorecards: {
+    type: [{ by: String, byId: { type: ObjectId, ref: "Employee" }, ratings: { type: Map, of: Number }, average: Number, recommendation: String, notes: String, at: Date }],
+    default: [],
+  },
+}, opts);
+export const Interview = mk("Interview", interviewSchema);
+
+const offerSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  applicationId: { type: ObjectId, ref: "Application", required: true },
+  salary: Number,
+  startDate: Date,
+  status: { type: String, enum: ["draft", "sent", "accepted", "declined"], default: "draft" },
+  sentAt: Date,
+}, opts);
+export const Offer = mk("Offer", offerSchema);
+
+/* ───────────── Performance, training, projects ───────────── */
+
+const reviewCycleSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  name: String, start: Date, end: Date,
+  status: { type: String, enum: ["planned", "open", "closed"], default: "open" },
+}, opts);
+export const ReviewCycle = mk("ReviewCycle", reviewCycleSchema);
+
+const reviewSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  cycleId: { type: ObjectId, ref: "ReviewCycle" },
+  employeeId: { type: ObjectId, ref: "Employee", required: true },
+  reviewer: String,
+  kind: { type: String, enum: ["self", "manager"], default: "manager" },
+  ratings: { type: Map, of: Number, default: {} },
+  overall: Number,
+  strengths: String, improve: String,
+  status: { type: String, enum: ["not_started", "draft", "submitted"], default: "not_started" },
+  submittedAt: Date,
+}, opts);
+export const Review = mk("Review", reviewSchema);
+
+const goalSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  employeeId: { type: ObjectId, ref: "Employee", required: true },
+  title: { type: String, required: true },
+  due: Date,
+  progress: { type: Number, default: 0 },
+  status: { type: String, enum: ["on_track", "at_risk", "done"], default: "on_track" },
+}, opts);
+export const Goal = mk("Goal", goalSchema);
+
+const courseSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  title: { type: String, required: true },
+  category: String,
+  hours: Number,
+  mandatory: { type: Boolean, default: false },
+  date: Date,
+  trainer: String,
+  enrolled: { type: [{ employeeId: { type: ObjectId, ref: "Employee" }, status: String, completedAt: Date }], default: [] },
+}, opts);
+export const Course = mk("Course", courseSchema);
+
+const certTemplateSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  name: String,
+  heading: { type: String, default: "Certificate of completion" },
+  body: String,
+  signatory: String,
+}, opts);
+export const CertTemplate = mk("CertTemplate", certTemplateSchema);
+
+const certificateSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  number: { type: String, required: true, unique: true },
+  employeeId: { type: ObjectId, ref: "Employee" },
+  recipientName: { type: String, required: true },
+  title: { type: String, required: true },
+  detail: String,
+  kind: { type: String, enum: ["training", "internship"], default: "training" },
+  issuedAt: { type: Date, default: () => new Date() },
+  revoked: { type: Boolean, default: false },
+}, opts);
+export const Certificate = mk("Certificate", certificateSchema);
+
+const projectSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  name: { type: String, required: true },
+  client: String,
+  status: { type: String, enum: ["planning", "active", "on_hold", "done"], default: "active" },
+  start: Date, end: Date,
+  progress: { type: Number, default: 0 },
+  budgetHours: Number,
+  members: { type: [{ employeeId: { type: ObjectId, ref: "Employee" }, role: String, percent: Number }], default: [] },
+}, opts);
+export const Project = mk("Project", projectSchema);
+
+/* ───────────── Communication ───────────── */
+
+const announcementSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  title: { type: String, required: true },
+  body: String,
+  audience: { type: String, default: "Everyone" },
+  author: String,
+  pinned: { type: Boolean, default: false },
+}, opts);
+export const Announcement = mk("Announcement", announcementSchema);
+
+const conversationSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  participants: { type: [{ type: ObjectId, ref: "Employee" }], index: true },
+  lastMessageAt: Date,
+}, opts);
+export const Conversation = mk("Conversation", conversationSchema);
+
+const messageSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  conversationId: { type: ObjectId, ref: "Conversation", required: true, index: true },
+  senderId: { type: ObjectId, ref: "Employee", required: true },
+  body: { type: String, required: true },
+  readBy: { type: [{ type: ObjectId }], default: [] },
+  reported: { type: Boolean, default: false },
+}, opts);
+export const Message = mk("Message", messageSchema);
+
+const roomSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  name: String, department: String,
+  tool: { type: String, enum: ["meet", "zoom", "teams"], default: "meet" },
+  link: String,
+  nextMeeting: Date,
+  nextTitle: String,
+}, opts);
+export const MeetingRoom = mk("MeetingRoom", roomSchema);
+
+const notificationSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  employeeId: { type: ObjectId, ref: "Employee", index: true },
+  text: String, link: String,
+  read: { type: Boolean, default: false },
+}, opts);
+export const Notification = mk("Notification", notificationSchema);
+
+const taskSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  employeeId: { type: ObjectId, ref: "Employee", index: true },
+  title: String, due: Date, source: String,
+  done: { type: Boolean, default: false },
+}, opts);
+export const Task = mk("Task", taskSchema);
+
+const checklistTemplateSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  name: String, kind: { type: String, default: "onboarding" },
+  items: { type: [{ label: String, owner: String }], default: [] },
+}, opts);
+export const ChecklistTemplate = mk("ChecklistTemplate", checklistTemplateSchema);
+
+const checklistSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  employeeId: { type: ObjectId, ref: "Employee" },
+  name: String,
+  items: { type: [{ label: String, owner: String, done: Boolean }], default: [] },
+}, opts);
+export const Checklist = mk("Checklist", checklistSchema);
+
+/* ───────────── Cooperative (Glomac only) ───────────── */
+
+const coopSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  employeeId: { type: ObjectId, ref: "Employee", required: true, unique: true },
+  percent: { type: Number, required: true },
+  joinedAt: { type: Date, default: () => new Date() },
+  status: { type: String, enum: ["active", "paused", "left"], default: "active" },
+  contributions: { type: [{ period: String, amount: Number }], default: [] },
+}, opts);
+export const CoopMember = mk("CoopMember", coopSchema);
+
+/* ───────────── Glomac business (console) ───────────── */
+
+const invoiceSchema = new Schema({
+  companyId: { type: ObjectId, ref: "Company", required: true, index: true },
+  number: { type: String, required: true, unique: true },
+  period: String,
+  planKey: String,
+  amount: Number,
+  vat: Number,
+  status: { type: String, enum: ["paid", "due", "overdue"], default: "due" },
+  issuedAt: Date, dueAt: Date, paidAt: Date,
+  method: String,
+}, opts);
+export const Invoice = mk("Invoice", invoiceSchema);
+
+const licenceSchema = new Schema({
+  companyId: { type: ObjectId, ref: "Company", required: true, index: true },
+  key: { type: String, required: true, unique: true },
+  planKey: String, seats: Number,
+  expiresAt: Date,
+  status: { type: String, enum: ["active", "expired", "revoked"], default: "active" },
+}, opts);
+export const Licence = mk("Licence", licenceSchema);
+
+const ticketSchema = new Schema({
+  companyId: { type: ObjectId, ref: "Company", index: true },
+  subject: String,
+  from: String,
+  status: { type: String, enum: ["open", "waiting", "closed"], default: "open" },
+  priority: { type: String, enum: ["low", "normal", "high"], default: "normal" },
+  messages: { type: [{ from: String, body: String, at: Date }], default: [] },
+}, opts);
+export const SupportTicket = mk("SupportTicket", ticketSchema);
+
+const leadSchema = new Schema({
+  name: String, email: String, phone: String, company: String, size: String, message: String,
+  kind: { type: String, default: "demo" },
+  preferredDate: String,
+}, opts);
+export const Lead = mk("Lead", leadSchema);
+
+const auditSchema = new Schema({
+  companyId: { type: ObjectId, index: true },
+  actor: String,
+  action: String,
+  target: String,
+}, opts);
+export const AuditLog = mk("AuditLog", auditSchema);

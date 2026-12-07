@@ -1,0 +1,49 @@
+/* Workforce Suite design tokens (shared by all three apps). */
+
+@theme {
+  --color-navy: #14213d;
+  --color-navy-700: #23365e;
+  --color-navy-50: #e6eaf2;
+  --color-teal: #1f7a70;
+  --color-teal-600: #17635b;
+  --color-teal-400: #2a9d8f;
+  --color-teal-50: #e3f2ef;
+  --color-gold: #e9b949;
+  --color-gold-50: #fbf1d6;
+  --color-gold-800: #7a5a0b;
+  --color-coral: #c2502f;
+  --color-coral-50: #fbe9e3;
+  --color-green-50: #e5f3e8;
+  --color-green-700: #2d6a3e;
+  --color-surface: #f4f6f8;
+  --color-line: #e4e7ec;
+  --color-ink: #1b2333;
+  --color-muted: #5b6475;
+  --color-forest: #0f3b33;
+  --color-glomac-gold: #f2c14e;
+
+  --font-sans: var(--font-inter, "Inter Variable"), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-manrope, "Manrope Variable"), var(--font-inter, "Inter Variable"), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Each client company can set its own brand colours; these fall back to the default palette. */
+@theme inline {
+  --color-brand: var(--brand, #14213d);
+  --color-brand-accent: var(--brand-accent, #1f7a70);
+  --color-brand-highlight: var(--brand-highlight, #e9b949);
+}
+
+@layer base {
+  html { color: var(--color-ink); background: var(--color-surface); }
+  body { font-family: var(--font-sans); }
+  h1, h2, h3, h4 { font-family: var(--font-display); color: var(--color-navy); letter-spacing: -0.01em; }
+  :focus-visible { outline: 2px solid var(--color-teal); outline-offset: 2px; }
+  input, select, textarea, button { font: inherit; }
+}
+
+@layer components {
+  .field-input {
+    @apply h-11 w-full rounded-xl border border-line bg-white px-3.5 text-[15px] text-ink outline-none transition placeholder:text-muted/70 focus:border-teal focus:ring-2 focus:ring-teal/20 disabled:bg-surface;
+  }
+  textarea.field-input { @apply h-auto py-2.5; }
+}

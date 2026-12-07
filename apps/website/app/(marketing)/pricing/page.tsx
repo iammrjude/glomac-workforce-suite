@@ -1,0 +1,57 @@
+import type { Metadata } from "next";
+import { Check } from "lucide-react";
+import { ButtonLink, H2, PageHero, Wrap, cn } from "@/components/ui";
+import { PriceCalculator } from "./calculator";
+
+export const metadata: Metadata = { title: "Pricing" };
+
+const PLANS = [
+  { name: "Free", price: "₦0", size: "1–10 people", items: ["Core HR and leave", "Mobile app", "1 admin"], cta: "Start free" },
+  { name: "Small", price: "₦50,000", size: "11–50 people · or ₦500,000 a year", items: ["Payroll and filings", "Recruitment", "5 admins"], cta: "Start 14-day trial", popular: true },
+  { name: "Medium", price: "₦120,000", size: "51–150 people · or ₦1,200,000 a year", items: ["Reviews and training", "Interns and logbooks", "Kiosk clock-in"], cta: "Start 14-day trial" },
+  { name: "Large", price: "₦280,000", size: "151–500 people · or ₦2,800,000 a year", items: ["Custom approval chains", "API access", "Priority support"], cta: "Start 14-day trial" },
+];
+
+const FAQ = [
+  ["What counts as a seat?", "Each full-time, contract, part-time or consultant worker is one seat. Interns, NYSC members, apprentices and casual workers are half a seat."],
+  ["What happens if we grow past our plan?", "We warn you at 90%. At 100% you get 15 days to upgrade before new people can’t be added."],
+  ["How do we pay?", "By card, bank transfer or USSD through Paystack. Every invoice includes 7.5% VAT."],
+  ["Can we leave?", "Yes. Export all your data to Excel at any time and cancel from Plan and billing."],
+];
+
+export default function Pricing() {
+  return (
+    <>
+      <PageHero center eyebrow="Pricing" title="One price for your whole company" lead="Pick a plan by size. Every plan includes the mobile app, unlimited managers and free setup help." />
+      <section className="py-12 sm:py-16">
+        <Wrap className="flex flex-col gap-5">
+          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {PLANS.map((p) => (
+              <li key={p.name} className={cn("relative flex flex-col gap-4 rounded-[14px] border bg-white p-6", p.popular ? "border-teal shadow-[0_12px_32px_rgba(31,122,112,.15)]" : "border-line")}>
+                {p.popular ? <span className="absolute -top-3 left-6 rounded-full bg-teal px-3 py-1 text-xs font-bold text-white">Most popular</span> : null}
+                <h3 className="text-lg font-bold">{p.name}</h3>
+                <div><b className="font-display text-[32px] font-extrabold text-navy">{p.price}</b><span className="text-muted"> / month</span></div>
+                <p className="text-sm text-muted">{p.size}</p>
+                <ul className="flex flex-col gap-2.5 text-[15px]">{p.items.map((t) => <li key={t} className="flex gap-2"><Check size={18} className="mt-0.5 shrink-0 text-teal" aria-hidden />{t}</li>)}</ul>
+                <ButtonLink href="/sign-up" variant={p.popular ? "primary" : "secondary"} className="mt-auto">{p.cta}</ButtonLink>
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-col gap-4 rounded-[14px] border border-line bg-white p-6 sm:flex-row sm:items-center sm:justify-between">
+            <div><h3 className="text-lg font-bold">Enterprise · 501+ people</h3><p className="mt-1 text-muted">Single sign-on, self-hosting, a dedicated manager and a custom contract.</p></div>
+            <ButtonLink href="/contact?topic=demo" variant="navy">Talk to sales</ButtonLink>
+          </div>
+        </Wrap>
+      </section>
+      <section className="pb-12 sm:pb-16"><Wrap><PriceCalculator /></Wrap></section>
+      <section className="pb-16 sm:pb-20 lg:pb-22">
+        <Wrap className="flex flex-col gap-8">
+          <H2>Questions</H2>
+          <dl className="grid gap-x-12 gap-y-8 md:grid-cols-2">
+            {FAQ.map(([q, a]) => <div key={q}><dt className="font-display text-lg font-bold text-navy">{q}</dt><dd className="mt-2 leading-relaxed text-muted">{a}</dd></div>)}
+          </dl>
+        </Wrap>
+      </section>
+    </>
+  );
+}
