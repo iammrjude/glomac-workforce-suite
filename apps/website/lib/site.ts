@@ -1,5 +1,5 @@
 /** Links and contact details shared by the nav, footer and pages. */
-export const APP_URL = process.env.NEXT_PUBLIC_WEB_URL ?? "http://localhost:3000";
+export const APP_URL = process.env.NEXT_PUBLIC_HR_URL ?? "http://localhost:3000";
 
 export const CONTACT = {
   website: "www.glomac.example",

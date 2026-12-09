@@ -22,7 +22,7 @@ export async function signUp(_prev: SignUpState, fd: FormData): Promise<SignUpSt
   } catch (e) {
     return { error: e instanceof Error && /already exists/.test(e.message) ? e.message : "We couldn’t create your workspace just now. Please try again in a minute.", values };
   }
-  const link = `${process.env.NEXT_PUBLIC_WEB_URL ?? "http://localhost:3000"}/invite/${token}`;
+  const link = `${process.env.NEXT_PUBLIC_HR_URL ?? "http://localhost:3000"}/invite/${token}`;
   // TODO: send this link by email once email sending is connected.
   console.info(`[sign-up] confirmation link for ${values.email}: ${link}`);
   const q = new URLSearchParams({ email: values.email! });
