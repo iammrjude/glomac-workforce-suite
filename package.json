@@ -1,9 +1,9 @@
 {
   "name": "glomac-workforce-suite",
   "private": true,
-  "description": "A monorepo for the Glomac Workforce Suite",
+  "description": "A monorepo for the Glomac Workforce Suite: HR app, owner console and website",
   "engines": {
-    "node": ">=22.18"
+    "node": "26.x"
   },
   "workspaces": [
     "apps/*",
@@ -14,6 +14,10 @@
     "build:website": "npm run build -w website",
     "start:website": "npm run start -w website",
     "lint:website": "npm run lint -w website",
+    "dev:hr": "npm run dev -w hr",
+    "build:hr": "npm run build -w hr",
+    "start:hr": "npm run start -w hr",
+    "lint:hr": "npm run lint -w hr",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "seed": "npm run seed -w @workforce/db"
   }
