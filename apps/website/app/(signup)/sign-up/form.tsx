@@ -41,7 +41,7 @@ export function SignUpForm({ signInUrl }: { signInUrl: string }) {
           </div>
           <Select label="How many people?" name="size" options={["1–10", "11–50", "51–150", "151–500", "501+"]} defaultValue={v.size ?? "11–50"} />
         </div>
-        <Field label="Phone number" name="phone" type="tel" placeholder="+234 800 000 0000" autoComplete="tel" hint="We'll text you a sign-in code." defaultValue={v.phone} />
+        <Field label="Phone number" name="phone" type="tel" placeholder="+234 800 000 0000" autoComplete="tel" hint="We’ll text you a sign-in code." defaultValue={v.phone} />
         <div className="flex flex-col gap-1.5">
           <label htmlFor="f-slug" className="text-[13px] font-semibold text-ink">Choose your workspace address</label>
           <div className="flex h-11 items-stretch overflow-hidden rounded-[10px] border border-[#d5dae1] bg-white transition focus-within:border-teal focus-within:ring-2 focus-within:ring-teal/20">

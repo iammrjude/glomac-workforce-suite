@@ -30,7 +30,7 @@ export default function Features() {
       {SECTIONS.map((s, i) => (
         <section key={s.id} id={s.id} className="py-10 sm:py-12">
           <Wrap className="grid items-center gap-8 md:grid-cols-2 md:gap-14">
-            <div aria-hidden className={cn("grid h-[200px] place-items-center rounded-3xl sm:h-[280px] lg:h-[320px]", s.tone, i % 2 === 1 && "md:order-2")}>
+            <div aria-hidden className={cn("grid h-50 place-items-center rounded-3xl sm:h-70 lg:h-80", s.tone, i % 2 === 1 && "md:order-2")}>
               <s.Icon size={96} strokeWidth={1.4} />
             </div>
             <div className="flex flex-col gap-4">
@@ -41,7 +41,7 @@ export default function Features() {
           </Wrap>
         </section>
       ))}
-      <section id="mobile" className="pb-16 pt-10 sm:pb-20 lg:pb-[88px]">
+      <section id="mobile" className="pb-16 pt-10 sm:pb-20 lg:pb-22">
         <Wrap>
           <div className="grid gap-6 rounded-[14px] border border-line bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,.04)] sm:grid-cols-2 sm:p-8 lg:grid-cols-4">
             {EXTRAS.map(({ title, text, Icon }) => (

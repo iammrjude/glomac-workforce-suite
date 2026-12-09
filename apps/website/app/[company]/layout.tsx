@@ -22,7 +22,7 @@ async function CompanyShell({ params, children }: { params: LayoutProps<"/[compa
         <title>Page not found · Workforce Suite</title>
         <meta name="robots" content="noindex" />
         <SiteNav />
-        <main id="main" className="flex-1"><NotFoundView /></main>
+        <main id="main" className="flex flex-1 flex-col"><NotFoundView /></main>
         <SiteFooter />
       </>
     );

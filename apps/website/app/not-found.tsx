@@ -9,7 +9,7 @@ export default function NotFound() {
   return (
     <>
       <SiteNav />
-      <main id="main" className="flex-1"><NotFoundView /></main>
+      <main id="main" className="flex flex-1 flex-col"><NotFoundView /></main>
       <SiteFooter />
     </>
   );

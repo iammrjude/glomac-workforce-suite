@@ -11,10 +11,10 @@ export default function SignUp() {
     <div className="flex flex-1 flex-col bg-white lg:flex-row">
       <section className="flex flex-col gap-7 bg-navy px-5 py-8 sm:px-10 sm:py-12 lg:w-[44%] lg:px-14">
         <Link href="/" className="flex items-center gap-2.5" aria-label="Workforce Suite home">
-          <span className="grid size-[38px] place-items-center rounded-[10px] bg-gold font-display text-[15px] font-extrabold text-navy">WS</span>
+          <span className="grid size-9.5 place-items-center rounded-[10px] bg-gold font-display text-[15px] font-extrabold text-navy">WS</span>
           <b className="font-display text-[17px] font-extrabold text-white">Workforce Suite</b>
         </Link>
-        <div className="max-w-[420px] lg:mt-10">
+        <div className="max-w-105 lg:mt-10">
           <h1 className="font-display text-[32px] font-extrabold leading-[1.15] text-white sm:text-[40px]">Start your free workspace</h1>
           <p className="mt-3.5 text-base leading-relaxed text-[#c9d2e3]">Bring HR, leave and payroll into one place for your whole company.</p>
           <ul className="mt-7 flex flex-col gap-3.5">

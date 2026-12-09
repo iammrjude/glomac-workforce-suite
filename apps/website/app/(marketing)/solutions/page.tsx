@@ -32,7 +32,7 @@ export default function Solutions() {
           </ul>
         </Wrap>
       </section>
-      <section className="pb-16 sm:pb-20 lg:pb-[88px]">
+      <section className="pb-16 sm:pb-20 lg:pb-22">
         <Wrap>
           <div className="flex flex-col gap-6 rounded-3xl bg-navy p-7 sm:p-10 lg:flex-row lg:items-center lg:justify-between lg:p-12">
             <div>

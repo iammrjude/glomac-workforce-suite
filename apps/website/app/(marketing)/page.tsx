@@ -25,50 +25,6 @@ const STEPS = [
 
 const btn = "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[10px] font-semibold";
 
-// A small picture of the HR app's dashboard. It is decorative, so screen readers skip it.
-function ProductPreview() {
-  const menu: Array<[string, LucideIcon]> = [["Dashboard", House], ["Employees", Users], ["Hiring", Briefcase], ["Leave", CalendarDays], ["Payroll", Wallet], ["Reviews", Star]];
-  const kpis: Array<[string, string]> = [["Headcount", "34"], ["Open roles", "5"], ["Approvals", "7"]];
-  const bars: Array<[string, number]> = [["Full-time", 100], ["Interns", 28], ["Contract", 22], ["NYSC", 11], ["Casual", 11]];
-  return (
-    <div aria-hidden className="flex overflow-hidden rounded-[18px] border border-line bg-white shadow-[0_30px_70px_rgba(20,33,61,.18)] sm:h-100">
-      <div className="hidden w-37.5 shrink-0 flex-col gap-2 bg-navy px-2.5 py-4 sm:flex">
-        <div className="flex items-center gap-2 px-1 pb-2">
-          <span className="grid size-7 place-items-center rounded-lg bg-gold font-display text-[11px] font-extrabold text-navy">AN</span>
-          <b className="text-xs text-white">Acme Nigeria</b>
-        </div>
-        {menu.map(([label, Icon], i) => (
-          <div key={label} className={`flex items-center gap-2 rounded-[7px] px-2 py-1.75 text-xs ${i === 0 ? "bg-white/10 text-white" : "text-[#c9d2e3]"}`}><Icon size={14} />{label}</div>
-        ))}
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-3 bg-surface p-4 sm:p-4.5">
-        <b className="font-display text-base font-extrabold text-navy">Good morning, Funmilayo</b>
-        <div className="grid grid-cols-3 gap-2">
-          {kpis.map(([l, v]) => (
-            <div key={l} className="rounded-[10px] border border-line bg-white p-2.5">
-              <div className="text-[11px] text-muted">{l}</div>
-              <b className="font-display text-xl font-extrabold text-navy">{v}</b>
-            </div>
-          ))}
-        </div>
-        <div className="flex flex-col gap-2 rounded-[10px] border border-line bg-white p-3">
-          <b className="text-xs">People by staff type</b>
-          {bars.map(([l, w]) => (
-            <div key={l} className="grid grid-cols-[78px_minmax(0,1fr)] items-center gap-2">
-              <span className="text-[11px] text-muted">{l}</span>
-              <div className="h-2.25 rounded-[3px] bg-[#f1f3f6]"><div className="h-full rounded-r-[3px] bg-teal-400" style={{ width: `${w}%` }} /></div>
-            </div>
-          ))}
-        </div>
-        <div className="flex items-center justify-between gap-2 rounded-[10px] border border-line bg-white p-3">
-          <div><div className="text-[11px] text-muted">November payroll</div><b className="font-display text-base font-extrabold text-navy">₦14.91m net</b></div>
-          <span className="whitespace-nowrap rounded-full bg-gold-50 px-2.5 py-0.75 text-xs font-semibold text-gold-800">Awaiting Finance</span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export default function Home() {
   return (
     <>
@@ -77,10 +33,10 @@ export default function Home() {
         <div className="mx-auto grid max-w-300 items-center gap-12 px-5 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-14">
           <div className="flex flex-col gap-5 sm:gap-5.5">
             <span className="text-[13px] font-bold uppercase tracking-widest text-teal">HR and payroll for Nigerian businesses</span>
-            <h1 className="font-display text-[36px] font-extrabold leading-[1.1] tracking-tight text-navy sm:text-[46px] lg:text-[54px] lg:leading-[1.08]">Look after your people. We&apos;ll handle the paperwork.</h1>
-            <p className="text-base leading-relaxed text-[#3a4456] sm:text-lg">Hiring, staff records, leave, payroll, reviews, training and interns — in one place, with your company&apos;s own name and logo.</p>
+            <h1 className="font-display text-[36px] font-extrabold leading-[1.1] tracking-tight text-navy sm:text-[46px] lg:text-[54px] lg:leading-[1.08]">Look after your people. We’ll handle the paperwork.</h1>
+            <p className="text-base leading-relaxed text-[#3a4456] sm:text-lg">Hiring, staff records, leave, payroll, reviews, training and interns — in one place, with your company’s own name and logo.</p>
             <div className="flex flex-col gap-3 sm:flex-row">
-              <Link href="/sign-up" className={`${btn} h-[52px] bg-teal px-6 text-base text-white hover:bg-teal-600`}>Start free <ArrowRight size={18} aria-hidden /></Link>
+              <Link href="/sign-up" className={`${btn} h-13 bg-teal px-6 text-base text-white hover:bg-teal-600`}>Start free <ArrowRight size={18} aria-hidden /></Link>
               <Link href="/contact?topic=demo" className={`${btn} h-13 border border-[#d5dae1] bg-white px-6 text-base text-ink hover:border-navy`}>Book a demo</Link>
             </div>
             <p className="text-[12.5px] text-muted">Free for up to 10 people. No card needed.</p>
@@ -115,7 +71,7 @@ export default function Home() {
           <div>
             <span className="text-[13px] font-bold uppercase tracking-widest text-gold">Built for everyone at work</span>
             <h2 className="mt-2.5 font-display text-[28px] font-extrabold leading-[1.15] tracking-[-.02em] text-white sm:text-[36px]">One system, four ways in</h2>
-            <p className="mt-3.5 text-[17px] leading-relaxed text-[#c9d2e3]">Each person sees only what they need, so owners don&apos;t drown in detail and staff don&apos;t see what isn&apos;t theirs.</p>
+            <p className="mt-3.5 text-[17px] leading-relaxed text-[#c9d2e3]">Each person sees only what they need, so owners don’t drown in detail and staff don’t see what isn’t theirs.</p>
           </div>
           <ul className="grid gap-7 sm:grid-cols-2">
             {AUDIENCES.map(({ title, text, Icon }) => (
@@ -163,5 +119,49 @@ export default function Home() {
         </div>
       </section>
     </>
+  );
+}
+
+/** A small picture of the HR app's dashboard. It is decorative, so screen readers skip it. */
+function ProductPreview() {
+  const menu: Array<[string, LucideIcon]> = [["Dashboard", House], ["Employees", Users], ["Hiring", Briefcase], ["Leave", CalendarDays], ["Payroll", Wallet], ["Reviews", Star]];
+  const kpis: Array<[string, string]> = [["Headcount", "34"], ["Open roles", "5"], ["Approvals", "7"]];
+  const bars: Array<[string, number]> = [["Full-time", 100], ["Interns", 28], ["Contract", 22], ["NYSC", 11], ["Casual", 11]];
+  return (
+    <div aria-hidden className="flex overflow-hidden rounded-[18px] border border-line bg-white shadow-[0_30px_70px_rgba(20,33,61,.18)] sm:h-100">
+      <div className="hidden w-37.5 shrink-0 flex-col gap-2 bg-navy px-2.5 py-4 sm:flex">
+        <div className="flex items-center gap-2 px-1 pb-2">
+          <span className="grid size-7 place-items-center rounded-lg bg-gold font-display text-[11px] font-extrabold text-navy">AN</span>
+          <b className="text-xs text-white">Acme Nigeria</b>
+        </div>
+        {menu.map(([label, Icon], i) => (
+          <div key={label} className={`flex items-center gap-2 rounded-[7px] px-2 py-1.75 text-xs ${i === 0 ? "bg-white/10 text-white" : "text-[#c9d2e3]"}`}><Icon size={14} />{label}</div>
+        ))}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-3 bg-surface p-4 sm:p-4.5">
+        <b className="font-display text-base font-extrabold text-navy">Good morning, Funmilayo</b>
+        <div className="grid grid-cols-3 gap-2">
+          {kpis.map(([l, v]) => (
+            <div key={l} className="rounded-[10px] border border-line bg-white p-2.5">
+              <div className="text-[11px] text-muted">{l}</div>
+              <b className="font-display text-xl font-extrabold text-navy">{v}</b>
+            </div>
+          ))}
+        </div>
+        <div className="flex flex-col gap-2 rounded-[10px] border border-line bg-white p-3">
+          <b className="text-xs">People by staff type</b>
+          {bars.map(([l, w]) => (
+            <div key={l} className="grid grid-cols-[78px_minmax(0,1fr)] items-center gap-2">
+              <span className="text-[11px] text-muted">{l}</span>
+              <div className="h-2.25 rounded-[3px] bg-[#f1f3f6]"><div className="h-full rounded-r-[3px] bg-teal-400" style={{ width: `${w}%` }} /></div>
+            </div>
+          ))}
+        </div>
+        <div className="flex items-center justify-between gap-2 rounded-[10px] border border-line bg-white p-3">
+          <div><div className="text-[11px] text-muted">November payroll</div><b className="font-display text-base font-extrabold text-navy">₦14.91m net</b></div>
+          <span className="whitespace-nowrap rounded-full bg-gold-50 px-2.5 py-0.75 text-xs font-semibold text-gold-800">Awaiting Finance</span>
+        </div>
+      </div>
+    </div>
   );
 }

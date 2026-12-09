@@ -57,7 +57,7 @@ export function FileField({ label, name, hint, required, accept }: Base & { acce
 export function CheckBox({ name, children, required }: { name: string; children: ReactNode; required?: boolean }) {
   return (
     <label className="flex items-start gap-2.5 text-sm text-ink">
-      <input type="checkbox" name={name} required={required} className="mt-0.5 size-[18px] shrink-0 accent-teal" />
+      <input type="checkbox" name={name} required={required} className="mt-0.5 size-4.5 shrink-0 accent-teal" />
       <span>{children}</span>
     </label>
   );

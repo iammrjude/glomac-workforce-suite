@@ -15,7 +15,7 @@ export default function About() {
   return (
     <>
       <PageHero eyebrow="About Glomac" title="Workforce Suite is built and owned by Glomac" lead="We started with a tool to run our own internship programme, and grew it into HR for every kind of worker." />
-      <section className="py-12 sm:py-16 lg:py-[72px]">
+      <section className="py-12 sm:py-16 lg:py-18">
         <Wrap className="grid gap-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-14">
           <div className="flex flex-col gap-5">
             <H2>Why we built it</H2>

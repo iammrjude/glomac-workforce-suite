@@ -21,7 +21,7 @@ It shares two packages with the other apps: `packages/ui` (colours, fonts, style
 
 ## Run it on your computer
 
-You need Node.js 22.18 or newer and MongoDB (local MongoDB Community Server, or a free MongoDB Atlas cluster).
+You need Node.js 26 (the version set in `package.json`) and MongoDB (local MongoDB Community Server, or a free MongoDB Atlas cluster).
 
 ```bash
 # 1. From the repo root, install everything (one lock file for the whole repo)
@@ -31,7 +31,8 @@ npm install
 cp .env.example apps/website/.env.local
 cp .env.example packages/db/.env.local
 
-# 3. Fill the database with sample companies, jobs and certificates (run once)
+# 3. Fill the database with sample companies, jobs and certificates (run once).
+#    It refuses to run if the database address contains "prod". Never seed the live database.
 npm run seed
 
 # 4. Start the website
@@ -40,13 +41,17 @@ npm run dev:website
 
 Open <http://localhost:3002>. Try `/acme/careers` and `/verify?no=AN-CRT-2026-0591`.
 
+Sign-up creates the workspace and its owner; the owner then signs in to the HR app (`NEXT_PUBLIC_HR_URL`, see [SETUP-HR.md](SETUP-HR.md)).
+
 Before you push:
 
 ```bash
-npm run typecheck
+npm run typecheck -w website
 npm run lint:website
 npm run build:website
 ```
+
+`npm run typecheck` (without `-w`) checks every app and package at once.
 
 ## Still to connect
 
@@ -54,3 +59,4 @@ npm run build:website
 - **File uploads**: CVs and placement letters are checked (type and 5 MB limit) but not stored yet. Only the file name is saved.
 - **Social media links** in the footer and contact page point to `#` until the real Glomac accounts are added.
 - **Company details** (RC number, address) are placeholders marked `[TO BE ADDED]`.
+- **Payments**: Paystack is not connected; paid plans are billed by invoice from the HR app.

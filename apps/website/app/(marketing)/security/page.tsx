@@ -31,7 +31,7 @@ export default function Security() {
           </ul>
         </Wrap>
       </section>
-      <section className="pb-16 sm:pb-20 lg:pb-[88px]">
+      <section className="pb-16 sm:pb-20 lg:pb-22">
         <Wrap>
           <div className="flex flex-col gap-5 rounded-3xl bg-surface p-7 sm:p-10 md:flex-row md:items-center md:justify-between">
             <div><h3 className="font-display text-2xl font-extrabold">Need our security pack or DPA?</h3><p className="mt-1 text-muted">For your IT, legal or audit team.</p></div>

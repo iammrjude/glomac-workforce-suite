@@ -16,8 +16,8 @@ export default function Verify({ searchParams }: PageProps<"/verify">) {
   return (
     <>
       <PageHero eyebrow="Verify a certificate" title="Is this certificate genuine?" lead="Enter the certificate number printed at the bottom of a Workforce Suite training or internship certificate." />
-      <section className="py-10 sm:py-14 lg:pb-[88px]">
-        <Wrap className="max-w-[760px]">
+      <section className="py-10 sm:py-14 lg:pb-22">
+        <Wrap className="max-w-190">
           <Suspense fallback={<p className="text-muted">Loading…</p>}>
             <Result searchParams={searchParams} />
           </Suspense>

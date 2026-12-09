@@ -106,7 +106,7 @@ export function PageHeader({ title, subtitle, actions, crumbs }: { title: ReactN
         <h1 className="text-2xl font-extrabold md:text-[28px]">{title}</h1>
         {subtitle ? <p className="mt-1 text-[15px] text-muted">{subtitle}</p> : null}
       </div>
-      {actions ? <div className="flex flex-wrap gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">{actions}</div> : null}
+      {actions ? <div className="flex flex-wrap gap-2 *:flex-1 sm:*:flex-none">{actions}</div> : null}
     </header>
   );
 }
@@ -253,7 +253,7 @@ export function KeyValue({ items, className }: { items: Array<[ReactNode, ReactN
       {items.map(([k, v], i) => (
         <div key={i} className="min-w-0">
           <dt className="text-[13px] text-muted">{k}</dt>
-          <dd className="mt-0.5 break-words font-medium text-ink">{v || "—"}</dd>
+          <dd className="mt-0.5 wrap-break-word font-medium text-ink">{v || "—"}</dd>
         </div>
       ))}
     </dl>
@@ -282,7 +282,7 @@ export function Steps({ labels, current }: { labels: string[]; current: number }
   return (
     <ol className="flex gap-2 overflow-x-auto pb-1">
       {labels.map((s, i) => (
-        <li key={s} className="min-w-[88px] flex-1">
+        <li key={s} className="min-w-22 flex-1">
           <div className={cn("h-1.5 rounded-full", i <= current ? "bg-teal" : "bg-line")} />
           <div className={cn("mt-2 text-[13px]", i === current ? "font-bold text-navy" : i < current ? "font-medium text-navy" : "text-muted")}>
             {s}
@@ -332,7 +332,7 @@ export function HBar({ items, max, suffix = "" }: { items: Array<[string, number
       {items.map(([label, v]) => (
         <li key={label} className="grid grid-cols-[minmax(0,1fr)_48px] items-center gap-x-3 gap-y-1 sm:grid-cols-[180px_minmax(0,1fr)_48px]">
           <span className="truncate text-sm">{label}</span>
-          <span className="order-3 col-span-2 h-3 rounded bg-line sm:order-none sm:col-span-1">
+          <span className="order-3 col-span-2 h-3 rounded bg-line sm:order-0 sm:col-span-1">
             <span className="block h-full rounded bg-teal" style={{ width: `${(v / m) * 100}%` }} />
           </span>
           <b className="text-right text-sm tabular-nums">{v}{suffix}</b>

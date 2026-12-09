@@ -5,7 +5,6 @@
 @source "../../../packages/ui/src";
 
 html { scroll-behavior: smooth; }
-
 /* Leave room for the sticky header when jumping to a section. */
 :target { scroll-margin-top: 96px; }
 

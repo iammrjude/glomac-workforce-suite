@@ -37,7 +37,7 @@ export default function Help() {
   return (
     <>
       <PageHero center eyebrow="Help centre" title="How can we help?" />
-      <section className="py-10 sm:py-14 lg:pb-[88px]">
+      <section className="py-10 sm:py-14 lg:pb-22">
         <Wrap>
           <HelpSearch topics={TOPICS.map(({ id, title, faqs }) => ({ id, title, faqs }))} />
           <div className="mt-12 flex flex-col gap-4 rounded-3xl bg-surface p-7 sm:flex-row sm:items-center sm:justify-between sm:p-10">

@@ -38,7 +38,7 @@ export function NotFoundView() {
           404
         </p>
         <h1 className="font-display text-[28px] font-extrabold leading-[1.45] tracking-[-.01em] text-navy sm:text-[34px]">
-          We can&apos;t find that page
+          We can’t find that page
         </h1>
         <p className="text-lg leading-[1.6] text-[#3a4456]">It may have moved. Try one of these instead.</p>
         <nav aria-label="Suggested pages" className="flex flex-wrap justify-center gap-2.5">

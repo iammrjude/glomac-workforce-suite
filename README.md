@@ -6,7 +6,7 @@ Workforce Suite is general, white-label software that any business can use. Each
 
 It covers every kind of worker: full-time, contract, part-time, casual, interns (SIWES), NYSC members and consultants. Its intern tools (cohorts, mentors, weekly logbooks, sign-off by university supervisors, stipends and completion certificates) can directly support internship programmes such as Glomac's own.
 
-> **Status:** Design phase. The screen designs are complete and playable. The application itself has not been built yet.
+> **Status:** In development. The website and the HR app are built and run on the stack below. The owner console is next. Email, SMS, payments and file storage are not connected yet (see [Build status](#build-status)).
 
 ---
 
@@ -18,6 +18,9 @@ It covers every kind of worker: full-time, contract, part-time, casual, interns 
     - [Internship programme, start to finish](#internship-programme-start-to-finish)
   - [Who uses it](#who-uses-it)
   - [Products in this project](#products-in-this-project)
+  - [Build status](#build-status)
+  - [Tech stack](#tech-stack)
+  - [Getting started](#getting-started)
   - [Design files](#design-files)
   - [Brand and design system](#brand-and-design-system)
   - [Devices](#devices)
@@ -84,10 +87,52 @@ The stages, in order: **Apply → Review → Accept → School confirms → Rota
 ## Products in this project
 
 1. **HR web app** (desktop/laptop): the main app for HR, owners, managers and staff.
-2. **Tablet app**: the same app for tablets, plus a shared **clock-in kiosk**.
-3. **Mobile app** (phone): self-service for staff, interns and managers, plus HR and owner views.
+2. **Tablet**: the same app on tablets, plus a shared **clock-in kiosk**.
+3. **Phone**: self-service for staff, interns and managers, plus HR and owner views.
 4. **Glomac owner console**: Glomac's private console for running the platform.
 5. **Marketing website**: product, pricing, sign-up, contact, help and legal pages. Each client company also gets **careers** and **certificate verification** pages under its own brand.
+
+The HR web app, tablet and phone versions are one responsive web app (`apps/hr`), not three separate apps. It adjusts its layout to the screen size.
+
+## Build status
+
+| Product | Folder | Status |
+| --- | --- | --- |
+| Marketing website, careers and verification pages | `apps/website` | Built. See [SETUP-WEBSITE.md](SETUP-WEBSITE.md) |
+| HR web app (desktop, tablet and phone layouts) | `apps/hr` | Built. See [SETUP-HR.md](SETUP-HR.md) |
+| Clock-in kiosk | `apps/hr` (`/kiosk`) | Built, online only |
+| Glomac owner console | `apps/owner-console` | Not started |
+| Native phone app (Play Store) | — | Not started. Phones use the responsive web app for now |
+
+Designed but **not working yet**, because each needs an outside service:
+
+- **Email, SMS and WhatsApp:** nothing is sent yet. Links are shown on screen and written to the server log while developing.
+- **Payments:** Paystack is not connected. Plan changes create an invoice to pay by bank transfer.
+- **File storage:** CVs, letters, documents and logos keep their file names only.
+- **USSD menu, offline mode and location clock-in:** not built.
+- **Two-factor sign-in:** saved as a company setting but not enforced at sign-in yet.
+- **Integrations** (Slack, accounting, bank, job boards and others): shown as "ask Glomac to connect" requests.
+
+## Tech stack
+
+- **Next.js 16** (App Router, Cache Components) with **React 19** and **TypeScript**
+- **Tailwind CSS 4** for styles, **lucide-react** for icons
+- **MongoDB** with **Mongoose** (MongoDB Atlas or a local MongoDB)
+- **npm workspaces** monorepo, **Node.js 26**
+
+## Getting started
+
+```bash
+npm install                                   # once, from the repo root
+cp .env.example apps/website/.env.local       # then fill in the values
+cp .env.example apps/hr/.env.local
+cp .env.example packages/db/.env.local
+npm run seed                                  # sample data (never on the live database)
+npm run dev:website                           # http://localhost:3002
+npm run dev:hr                                # http://localhost:3000
+```
+
+Never commit `.env.local` files; `.gitignore` keeps them out. Full steps, demo sign-ins and checks are in [SETUP-WEBSITE.md](SETUP-WEBSITE.md) and [SETUP-HR.md](SETUP-HR.md).
 
 ## Design files
 
@@ -143,7 +188,7 @@ Every screen has a desktop/laptop, tablet and phone version. A few exist on only
 | Only on | Screens |
 | --- | --- |
 | Tablet | Clock-in kiosk |
-| Phone | USSD, SMS, WhatsApp, location clock-in, offline mode, casual-worker light home |
+| Phone | USSD, SMS, WhatsApp, location clock-in, offline mode, casual-worker light home (in the code so far: the light home and clock-in from the phone) |
 | Desktop | Emails, design system, feedback sheets |
 
 Layout rules:
@@ -156,7 +201,7 @@ Layout rules:
 - Pricing is **per organisation, by company size**, not per person.
 - Tiers: **Free** (up to 10 people), **Small** (11–50), **Medium** (51–150), **Large** (151–500) and **Enterprise** (501+).
 - Interns, NYSC members, apprentices and casual workers count as **half a seat**.
-- Monthly or yearly billing, with a 14-day trial on paid plans.
+- Monthly or yearly billing. Every new workspace starts with a 14-day trial.
 - If a trial ends unpaid, the workspace becomes read-only. Data is never deleted while the account is active.
 
 ## Glomac cooperative
@@ -166,7 +211,7 @@ For **Glomac staff only**. It is switched off for every other client company.
 - **Opt-in:** a worker chooses whether to join. Nothing is deducted unless they sign up.
 - Members contribute a chosen **percentage of salary** each month by payroll deduction.
 - After **6 months**, members can take **double** what they put in. For example, ₦100,000 contributed lets the member take ₦200,000. The money can go towards a start-up, personal needs, education and similar.
-- The platform links to Glomac's **separate cooperative app** on the Google Play Store.
+- The platform links to Glomac's **separate cooperative app** on the Google Play Store. Set its address in `NEXT_PUBLIC_COOP_URL` once it exists.
 
 > ⚠️ The "double after 6 months" terms should be reviewed by Glomac's accountant and lawyer before launch.
 
@@ -174,34 +219,30 @@ For **Glomac staff only**. It is switched off for every other client company.
 
 The design follows Nigerian rules. Each rate must be checked against current law before the payroll engine is built.
 
-- **PAYE** using the 2026 tax bands, including rent relief.
+- **PAYE** using the Nigeria Tax Act 2025 bands (in force from 2026), including rent relief. People on ₦70,000 a month or less pay no PAYE.
 - **Pension** 8% employee / 10% employer, **NHF** 2.5%, **NSITF** 1%, **ITF** 1%.
 - **5% withholding tax** for consultants; interns and NYSC members are treated separately.
 - **Nigeria Data Protection Act (NDPA) 2023**: privacy notice, data processing agreement, audit log, and Glomac support access only when the client allows it.
-- Payments in naira (₦) through Paystack, by card, bank transfer or USSD.
+- Payments in naira (₦) through Paystack, by card, bank transfer or USSD (planned; Paystack is not connected yet).
 
 ## Repository layout
 
-Suggested structure. Change it once the tech stack is chosen.
-
 ```text
-workforce-suite/
+glomac-workforce-suite/
 ├── apps/
-│   ├── web/            # HR web app (desktop and tablet)
-│   ├── mobile/         # Phone app (Android first, then iOS)
-│   ├── kiosk/          # Tablet clock-in kiosk
-│   ├── console/        # Glomac owner console
-│   └── website/        # Marketing site + client careers/verify pages
+│   ├── website/        # Marketing site + each client's careers and verify pages (port 3002)
+│   └── hr/             # HR app for desktop, tablet and phone, plus the clock-in kiosk (port 3000)
 ├── packages/
-│   ├── ui/             # Shared components and design tokens
-│   ├── payroll/        # PAYE, pension, NHF and deduction rules
-│   └── api-client/     # Shared API client
-├── services/
-│   └── api/            # Backend API
-├── design/             # Exported screens, tokens and design notes
-├── docs/               # Product specs, decisions, compliance notes
+│   ├── db/             # MongoDB models, payroll rules (PAYE, pension, NHF), sign-in helpers, seed data
+│   └── ui/             # Shared colours, fonts and components
+├── .env.example        # Settings to copy into each .env.local
+├── SETUP-WEBSITE.md    # How to run and check the website
+├── SETUP-HR.md         # How to run and check the HR app
+├── LICENSE
 └── README.md
 ```
+
+The Glomac owner console will be added as `apps/owner-console` (port 3001).
 
 ## Still needed before launch
 
@@ -213,7 +254,9 @@ workforce-suite/
 - [ ] Accountant review of payroll and statutory rates
 - [ ] Confirm the default SIWES/ITF form names (for example "ITF Form 8", "SCAF") with someone who runs SIWES placements
 - [ ] Trademark and CAC name check for "Workforce Suite" (a US company sells a product called "WorkForce Suite"; always using "Workforce Suite by Glomac" helps tell them apart)
-- [ ] Choice of tech stack and hosting
+- [ ] Hosting (for example Vercel) and the production MongoDB Atlas cluster
+- [ ] Glomac owner console
+- [ ] Email and SMS provider, Paystack account, and file storage for uploads
 
 ## Licence
 

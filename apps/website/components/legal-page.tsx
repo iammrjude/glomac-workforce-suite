@@ -7,7 +7,7 @@ export function LegalPage({ title, sections }: { title: string; sections: LegalS
   return (
     <>
       <PageHero eyebrow="Legal" title={title} lead="Version 2026-11 · Glomac" />
-      <section className="py-12 sm:py-16 lg:pb-[88px]">
+      <section className="py-12 sm:py-16 lg:pb-22">
         <Wrap className="grid gap-10 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-14">
           <nav aria-label="On this page" className="lg:sticky lg:top-24 lg:self-start">
             <p className="mb-3 text-xs font-bold uppercase tracking-[.08em] text-muted">On this page</p>
@@ -17,7 +17,7 @@ export function LegalPage({ title, sections }: { title: string; sections: LegalS
               ))}
             </ol>
           </nav>
-          <div className="flex max-w-[720px] flex-col gap-8">
+          <div className="flex max-w-180 flex-col gap-8">
             <Note>Template for discussion. Have a Nigerian lawyer review it, and fill in the details, before relying on it with customers.</Note>
             {sections.map((s, i) => (
               <section key={s.title} id={`s${i}`} aria-labelledby={`s${i}-h`}>

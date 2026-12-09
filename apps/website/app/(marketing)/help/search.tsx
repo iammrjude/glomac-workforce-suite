@@ -16,7 +16,7 @@ export function HelpSearch({ topics }: { topics: Topic[] }) {
   const count = shown.reduce((n, t) => n + t.faqs.length, 0);
   return (
     <div className="flex flex-col gap-8">
-      <div className="mx-auto w-full max-w-[640px]">
+      <div className="mx-auto w-full max-w-160">
         <label htmlFor="help-q" className="sr-only">Search help</label>
         <div className="flex h-14 items-center gap-3 rounded-2xl border border-[#d5dae1] bg-white px-4 shadow-[0_8px_24px_rgba(20,33,61,.06)] focus-within:border-teal">
           <Search size={20} className="text-muted" aria-hidden />
