@@ -21,15 +21,14 @@ type MenuName = "product" | "resources" | null;
 const navLink = "inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-3.5 py-2 text-[15px] font-medium text-[#3a4456] hover:bg-surface hover:text-navy";
 const navLinkOn = "inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-surface px-3.5 py-2 text-[15px] font-semibold text-navy";
 
-/** Which nav item the current page belongs to. */
+/** Which nav item the current page belongs to. Only real pages count, so a 404 like /solutions/abc highlights nothing. */
+const SECTIONS: Record<string, string> = {
+  "/": "home", "/features": "product", "/solutions": "solutions", "/pricing": "pricing",
+  "/help": "resources", "/security": "resources", "/about": "resources", "/verify": "resources",
+  "/contact": "contact", "/contact/thanks": "contact",
+};
 function sectionOf(path: string) {
-  if (path === "/") return "home";
-  if (path.startsWith("/features")) return "product";
-  if (path.startsWith("/solutions")) return "solutions";
-  if (path.startsWith("/pricing")) return "pricing";
-  if (["/help", "/security", "/about", "/verify"].some((p) => path.startsWith(p))) return "resources";
-  if (path.startsWith("/contact")) return "contact";
-  return "none";
+  return SECTIONS[path.replace(/\/+$/, "") || "/"] ?? "none";
 }
 
 export function SiteNav() {
@@ -60,10 +59,10 @@ export function SiteNav() {
 
   return (
     <header ref={navRef} className="sticky top-0 z-40 border-b border-line bg-white">
-      <div className="mx-auto flex h-16 max-w-300 items-center justify-between gap-6 px-5 sm:px-8 lg:grid lg:h-18 lg:grid-cols-[1fr_auto_1fr]">
-        <Link href="/" onClick={close} className="flex items-center gap-2.5" aria-label="Workforce Suite home">
-          <span className="grid size-9 place-items-center rounded-[10px] bg-navy font-display text-[13px] font-extrabold text-gold">WS</span>
-          <span className="font-display text-lg font-extrabold tracking-tight text-navy">Workforce Suite</span>
+      <div className="mx-auto flex h-16 max-w-300 items-center justify-between gap-2 px-4 min-[360px]:gap-3 min-[360px]:px-5 sm:gap-6 sm:px-8 lg:grid lg:h-18 lg:grid-cols-[1fr_auto_1fr]">
+        <Link href="/" onClick={close} className="flex min-w-0 shrink-0 items-center gap-2 min-[360px]:gap-2.5" aria-label="Workforce Suite home">
+          <span className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-navy font-display text-[12px] font-extrabold text-gold min-[360px]:size-9 min-[360px]:rounded-[10px] min-[360px]:text-[13px]">WS</span>
+          <span className="whitespace-nowrap font-display text-[14px] font-extrabold tracking-tight text-navy min-[360px]:text-[15px] min-[400px]:text-base sm:text-lg">Workforce Suite</span>
         </Link>
 
         {/* Laptop and desktop links */}
@@ -119,10 +118,10 @@ export function SiteNav() {
           ) : null}
         </nav>
 
-        <div className="flex items-center justify-end gap-2">
-          <a href={`${APP_URL}/sign-in`} className={navLink}>Sign in</a>
-          <Link href="/sign-up" onClick={close} className="hidden h-10.5 items-center rounded-[9px] bg-teal px-4.5 text-[15px] font-semibold text-white hover:bg-teal-600 sm:inline-flex">Start free</Link>
-          <button type="button" className="grid size-11 place-items-center rounded-[10px] border border-line text-navy lg:hidden" aria-label={mobile ? "Close menu" : "Open menu"} aria-expanded={mobile} aria-controls="mobile-menu" onClick={() => setMobile((m) => !m)}>
+        <div className="flex shrink-0 items-center justify-end gap-1.5 min-[360px]:gap-2">
+          <a href={`${APP_URL}/sign-in`} className={navLink.replace("inline-flex", "hidden sm:inline-flex")}>Sign in</a>
+          <Link href="/sign-up" onClick={close} className="inline-flex h-10 items-center whitespace-nowrap rounded-[9px] bg-teal px-2.5 text-[14px] font-semibold text-white hover:bg-teal-600 min-[360px]:h-10.5 min-[360px]:px-3.5 min-[400px]:px-4 min-[360px]:text-[15px] sm:px-4.5">Start free</Link>
+          <button type="button" className="grid size-10 shrink-0 place-items-center rounded-[10px] border border-line text-navy min-[360px]:size-11 lg:hidden" aria-label={mobile ? "Close menu" : "Open menu"} aria-expanded={mobile} aria-controls="mobile-menu" onClick={() => setMobile((m) => !m)}>
             {mobile ? <X size={22} aria-hidden /> : <Menu size={22} aria-hidden />}
           </button>
         </div>

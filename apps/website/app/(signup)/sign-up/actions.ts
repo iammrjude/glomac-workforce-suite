@@ -8,7 +8,8 @@ export type SignUpState = { error?: string; values?: Record<string, string> };
 
 export async function signUp(_prev: SignUpState, fd: FormData): Promise<SignUpState> {
   const values = Object.fromEntries(["name", "email", "company", "size", "phone", "slug"].map((k) => [k, str(fd, k, 120)]));
-  values.slug = (values.slug ?? "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
+  // Same rule as the form: lower-case, and anything that isn't a letter or number becomes one dash.
+  values.slug = (values.slug ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
   if ((values.name ?? "").length < 2) return { error: "Please add your name.", values };
   if (!EMAIL_RE.test(values.email ?? "")) return { error: "Please enter a valid work email.", values };
   if ((values.company ?? "").length < 2) return { error: "Please add your company name.", values };

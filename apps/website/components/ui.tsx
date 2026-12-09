@@ -8,11 +8,11 @@ export function cn(...parts: Array<string | false | null | undefined>) {
 
 /** Centred page width used by every section. */
 export function Wrap({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("mx-auto w-full max-w-[1200px] px-5 sm:px-8", className)}>{children}</div>;
+  return <div className={cn("mx-auto w-full max-w-300 px-5 sm:px-8", className)}>{children}</div>;
 }
 
 export function Eyebrow({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={cn("text-[13px] font-bold uppercase tracking-[.1em] text-teal", className)}>{children}</span>;
+  return <span className={cn("text-[13px] font-bold uppercase tracking-widest text-teal", className)}>{children}</span>;
 }
 
 export function H2({ children, className, id }: { children: ReactNode; className?: string; id?: string }) {
@@ -22,11 +22,11 @@ export function H2({ children, className, id }: { children: ReactNode; className
 /** The grey band at the top of most pages. */
 export function PageHero({ eyebrow, title, lead, center = false, children }: { eyebrow?: string; title: ReactNode; lead?: ReactNode; center?: boolean; children?: ReactNode }) {
   return (
-    <section className="bg-surface py-12 sm:py-16 lg:py-[72px]">
+    <section className="bg-surface py-12 sm:py-16 lg:py-18">
       <Wrap className={cn("flex flex-col gap-4", center && "items-center text-center")}>
         {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
-        <h1 className="max-w-[820px] font-display text-[34px] font-extrabold leading-[1.1] tracking-[-.025em] text-navy sm:text-[44px] lg:text-[54px] lg:leading-[1.08]">{title}</h1>
-        {lead ? <p className="max-w-[640px] text-base leading-relaxed text-[#3a4456] sm:text-lg">{lead}</p> : null}
+        <h1 className="max-w-205 font-display text-[34px] font-extrabold leading-[1.1] tracking-tight text-navy sm:text-[44px] lg:text-[54px] lg:leading-[1.08]">{title}</h1>
+        {lead ? <p className="max-w-160 text-base leading-relaxed text-[#3a4456] sm:text-lg">{lead}</p> : null}
         {children}
       </Wrap>
     </section>
@@ -72,7 +72,7 @@ export function CheckList({ items, className }: { items: string[]; className?: s
 
 export function Badge({ children, tone = "navy" }: { children: ReactNode; tone?: "navy" | "teal" | "gold" | "plum" | "coral" | "gray" }) {
   const t = { navy: "bg-navy-50 text-navy-700", teal: "bg-teal-50 text-teal-600", gold: "bg-gold-50 text-gold-800", plum: "bg-[#efe9f6] text-[#5b3f86]", coral: "bg-coral-50 text-[#a23f22]", gray: "bg-[#eef0f3] text-[#4a5468]" }[tone];
-  return <span className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-[3px] text-xs font-semibold", t)}>{children}</span>;
+  return <span className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.75 text-xs font-semibold", t)}>{children}</span>;
 }
 
 /** Notice box, e.g. for legal templates or errors. */
