@@ -12,6 +12,9 @@ export const PAYE_BANDS: Array<[number, number]> = [
   [Number.POSITIVE_INFINITY, 0.25],
 ];
 
+/** National minimum wage per month (Minimum Wage Act 2024). */
+export const MINIMUM_WAGE = 70_000;
+
 export function payeAnnual(taxable: number): number {
   let tax = 0;
   let left = Math.max(0, taxable);
@@ -54,6 +57,8 @@ export function calculatePay(monthlyGross: number, staffType: string, opts: { co
     const taxable = gross * 12 - pension * 12 - nhf * 12 - relief;
     paye = payeAnnual(taxable) / 12;
   }
+  // Workers earning the national minimum wage (₦70,000 a month) or less pay no PAYE.
+  if (gross <= MINIMUM_WAGE) paye = 0;
   const net = gross - pension - nhf - paye - wht - coop;
   return {
     gross: round(gross), basic: round(basic), housing: round(housing), transport: round(transport), other: round(other),

@@ -1,0 +1,115 @@
+"use server";
+
+import { advancePayrollRun, Application, Employee, Job, LeaveRequest, notify, Offer, oid, PayrollRun, Timesheet } from "@workforce/db";
+import { done, fail, log, mutCtx, str } from "@/lib/actions";
+import { idOrNull } from "@/lib/data";
+
+const back = (fd: FormData, fallback: string) => {
+  const b = str(fd, "back");
+  return b.startsWith("/") && !b.startsWith("//") ? b : fallback;
+};
+
+/** Approve or decline a leave request. Managers may only decide for their own team. */
+export async function decideLeave(fd: FormData) {
+  const ctx = await mutCtx(["owner", "hr", "manager"]);
+  const to = back(fd, "/leave");
+  const id = idOrNull(str(fd, "id"));
+  const decision = str(fd, "decision") === "approve" ? "approved" : "rejected";
+  if (!id) fail(to, "That request wasn’t found.");
+  const req = await LeaveRequest.findOne({ _id: id, companyId: ctx.company._id });
+  if (!req) fail(to, "That request wasn’t found.");
+  if (req.status !== "pending") fail(to, "Someone has already decided this request.");
+  const emp = await Employee.findById(req.employeeId).select("name managerId leaveTaken").lean();
+  if (ctx.role === "manager" && String(emp?.managerId) !== String(ctx.employee?._id)) fail(to, "Only this person’s manager or HR can decide.");
+  req.status = decision;
+  req.decidedBy = ctx.user.name;
+  req.decidedAt = new Date();
+  req.comment = str(fd, "comment");
+  await req.save();
+  if (decision === "approved") {
+    await Employee.updateOne({ _id: req.employeeId }, { $inc: { [`leaveTaken.${req.type}`]: req.days } });
+  }
+  await notify(ctx.company._id, req.employeeId, `Your ${req.type} leave (${req.days} day${req.days === 1 ? "" : "s"}) was ${decision === "approved" ? "approved" : "declined"} by ${ctx.user.name}.`, "/me/leave");
+  await log(ctx, `${decision === "approved" ? "Approved" : "Declined"} leave`, emp?.name ?? "");
+  done(to, decision === "approved" ? `Leave approved. ${emp?.name ?? "They"} has been told.` : `Leave declined. ${emp?.name ?? "They"} has been told.`);
+}
+
+/** Move payroll to the next step (HR check → Finance → Owner → Paid). */
+export async function advancePayroll(fd: FormData) {
+  const ctx = await mutCtx(["owner", "hr"]);
+  const to = back(fd, "/payroll");
+  const run = str(fd, "run");
+  try {
+    const r = await advancePayrollRun(ctx.company._id, run, ctx.user.name);
+    done(to, r.status === "paid" ? "Payroll marked as paid. Payslips are now ready for staff." : "Payroll approved and moved to the next step.");
+  } catch (e) {
+    if (e instanceof Error && !("digest" in e)) fail(to, e.message);
+    throw e;
+  }
+}
+
+/** Owner sign-off: send an offer letter. */
+export async function approveOffer(fd: FormData) {
+  const ctx = await mutCtx(["owner", "hr"]);
+  const to = back(fd, "/hiring/offers");
+  const id = idOrNull(str(fd, "id"));
+  const offer = id ? await Offer.findOne({ _id: id, companyId: ctx.company._id }) : null;
+  if (!offer) fail(to, "That offer wasn’t found.");
+  offer.status = "sent";
+  offer.sentAt = new Date();
+  await offer.save();
+  const app = await Application.findById(offer.applicationId).select("name").lean();
+  await Application.updateOne({ _id: offer.applicationId }, { $set: { stage: "offer" } });
+  await log(ctx, "Approved and sent offer", app?.name ?? "");
+  done(to, `Offer sent to ${app?.name ?? "the candidate"}.`);
+}
+
+/** Owner sign-off: open a drafted job so it shows on the careers page. */
+export async function approveJob(fd: FormData) {
+  const ctx = await mutCtx(["owner", "hr"]);
+  const to = back(fd, "/hiring/jobs");
+  const id = idOrNull(str(fd, "id"));
+  const job = id ? await Job.findOne({ _id: id, companyId: ctx.company._id }) : null;
+  if (!job) fail(to, "That job wasn’t found.");
+  job.status = "open";
+  await job.save();
+  await log(ctx, "Approved new role", job.title);
+  done(to, `${job.title} is now open on your careers page.`);
+}
+
+/** Approve or send back a timesheet. */
+export async function decideTimesheet(fd: FormData) {
+  const ctx = await mutCtx(["owner", "hr", "manager"]);
+  const to = back(fd, "/timesheets");
+  const id = idOrNull(str(fd, "id"));
+  const ts = id ? await Timesheet.findOne({ _id: id, companyId: ctx.company._id }) : null;
+  if (!ts) fail(to, "That timesheet wasn’t found.");
+  ts.status = str(fd, "decision") === "approve" ? "approved" : "rejected";
+  ts.decidedBy = ctx.user.name;
+  await ts.save();
+  await notify(ctx.company._id, ts.employeeId, `Your timesheet for the week of ${ts.weekStart} was ${ts.status === "approved" ? "approved" : "sent back"}.`, "/timesheets");
+  done(to, ts.status === "approved" ? "Timesheet approved." : "Timesheet sent back.");
+}
+
+export async function approveAllTimesheets(fd: FormData) {
+  const ctx = await mutCtx(["owner", "hr", "manager"]);
+  const to = back(fd, "/timesheets");
+  const ids = String(fd.get("ids") ?? "").split(",").map(idOrNull).filter((x) => x !== null).map((x) => oid(x));
+  const r = await Timesheet.updateMany({ _id: { $in: ids }, companyId: ctx.company._id, status: "submitted" }, { $set: { status: "approved", decidedBy: ctx.user.name } });
+  done(to, `${r.modifiedCount} timesheet${r.modifiedCount === 1 ? "" : "s"} approved.`);
+}
+
+/** Send a payroll run back to the preparer with a comment. */
+export async function sendBackPayroll(fd: FormData) {
+  const ctx = await mutCtx(["owner", "hr"]);
+  const to = back(fd, "/approvals");
+  const id = idOrNull(str(fd, "run"));
+  const run = id ? await PayrollRun.findOne({ _id: id, companyId: ctx.company._id }) : null;
+  if (!run) fail(to, "That payroll run wasn’t found.");
+  if (run.status === "paid") fail(to, "This payroll has already been paid.");
+  run.status = "draft";
+  run.history.push({ step: `sent back${str(fd, "comment") ? `: ${str(fd, "comment")}` : ""}`, by: ctx.user.name, at: new Date() });
+  await run.save();
+  await log(ctx, "Sent payroll back", run.period);
+  done(to, "Payroll sent back to the preparer with your comment.");
+}

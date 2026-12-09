@@ -354,7 +354,7 @@ async function main() {
       { companyId: cid, employeeId: id(n), title: "Finish NDPA basics training", due: D("2027-01-15"), source: "Training" },
     ]);
     await M.Notification.insertMany([
-      { companyId: cid, employeeId: id(n), text: "Your November payslip is ready.", link: "/me/payslips" },
+      { companyId: cid, employeeId: id(n), text: "Your November payslip is ready.", link: "/me/pay" },
       { companyId: cid, employeeId: id(n), text: "End-of-year party: Friday 18 December.", link: "/announcements" },
     ]);
   }

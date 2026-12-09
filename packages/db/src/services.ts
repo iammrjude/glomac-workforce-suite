@@ -117,7 +117,7 @@ export async function advancePayrollRun(companyId: Types.ObjectId, runId: string
       await CoopMember.updateOne({ companyId, employeeId: s.employeeId }, { $push: { contributions: { period: run.period, amount: s.coop } } });
     }
     const all = await Payslip.find({ runId: run._id }).select("employeeId").lean();
-    for (const s of all) await notify(companyId, s.employeeId, `Your payslip for ${run.period} is ready.`, "/me/payslips");
+    for (const s of all) await notify(companyId, s.employeeId, `Your payslip for ${run.period} is ready.`, "/me/pay");
   }
   await audit(companyId, by, `Payroll moved to ${next.replace(/_/g, " ")}`, run.period);
   return run;
@@ -127,18 +127,22 @@ export async function issueCertificate(input: {
   companyId: Types.ObjectId; employeeId?: Types.ObjectId; recipientName: string; title: string; detail?: string; kind: "training" | "internship";
 }) {
   const company = await Company.findById(input.companyId).lean();
-  const prefix = (company?.initials ?? "CO").slice(0, 3).toUpperCase();
+  const prefix = (company?.certPrefix || company?.initials || "CO").slice(0, 6).toUpperCase();
   const year = new Date().getFullYear();
-  const count = await Certificate.countDocuments({ companyId: input.companyId });
-  let n = count + 1;
+  // Continue from the highest number used this year, so numbers keep going up.
+  const last = await Certificate.find({ number: new RegExp(`^${prefix}-CRT-${year}-\\d+$`) }).select("number").lean();
+  let n = last.reduce((m, c) => Math.max(m, Number(c.number.split("-").pop()) || 0), 0) + 1;
   while (await Certificate.exists({ number: `${prefix}-CRT-${year}-${String(n).padStart(4, "0")}` })) n++;
   return Certificate.create({ ...input, number: `${prefix}-CRT-${year}-${String(n).padStart(4, "0")}` });
 }
 
-export async function createInvite(companyId: Types.ObjectId, input: { name: string; email: string; role: Role; employeeId?: Types.ObjectId }) {
+export async function createInvite(companyId: Types.ObjectId, input: { name: string; email: string; role: Role; employeeId?: Types.ObjectId; invitedBy?: string }) {
   const email = input.email.toLowerCase().trim();
   if (await User.exists({ email })) throw new Error("Someone with this email already has an account.");
   const token = randomToken();
-  await User.create({ email, name: input.name, role: input.role, companyId, employeeId: input.employeeId, status: "invited", inviteToken: token });
+  await User.create({
+    email, name: input.name, role: input.role, companyId, employeeId: input.employeeId, status: "invited", inviteToken: token,
+    inviteExpires: new Date(Date.now() + 7 * 864e5), invitedBy: input.invitedBy ?? "",
+  });
   return token;
 }

@@ -1,0 +1,4 @@
+/** The 36 states and the FCT, for PAYE and addresses. */
+export const NG_STATES = ["Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue", "Borno", "Cross River", "Delta", "Ebonyi", "Edo", "Ekiti", "Enugu", "FCT Abuja", "Gombe", "Imo", "Jigawa", "Kaduna", "Kano", "Katsina", "Kebbi", "Kogi", "Kwara", "Lagos", "Nasarawa", "Niger", "Ogun", "Ondo", "Osun", "Oyo", "Plateau", "Rivers", "Sokoto", "Taraba", "Yobe", "Zamfara"];
+export const INDUSTRIES = ["Manufacturing and distribution", "Retail and FMCG", "Financial services", "Technology", "Oil and gas", "Construction and real estate", "Logistics and transport", "Healthcare", "Education", "Hospitality", "Agriculture", "Professional services", "NGO and public sector", "Other"];
+export const SIZES = ["1–10", "11–25", "26–50", "51–150", "151–500", "500+"];

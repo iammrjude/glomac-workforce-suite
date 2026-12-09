@@ -98,6 +98,18 @@ const companySchema = new Schema({
     allowGlomacSupport: { type: Boolean, default: false },
   },
   integrations: { type: [String], default: [] },
+  // Annual leave days per staff type (overrides the annual leave type's default)
+  leaveByType: { type: Map, of: Number, default: {} },
+  legalName: { type: String, default: "" },
+  website: { type: String, default: "" },
+  workStarts: { type: String, default: "08:00" },
+  certPrefix: { type: String, default: "" },
+  // Kinds of worker this company has (chosen during setup)
+  staffTypes: { type: [String], default: [...STAFF_TYPES] },
+  // Report builder presets: a name and the query string that rebuilds the report
+  savedReports: { type: [{ name: String, query: String, by: String, at: Date }], default: [] },
+  // Shared clock-in tablets: a hash of each device's secret and where it is
+  kiosks: { type: [{ tokenHash: String, location: String, by: String, at: Date }], default: [] },
 }, opts);
 export const Company = mk("Company", companySchema);
 export type CompanyDoc = WithId<InferSchemaType<typeof companySchema>>;
@@ -111,8 +123,14 @@ const userSchema = new Schema({
   employeeId: { type: ObjectId, ref: "Employee" },
   status: { type: String, enum: ["active", "invited", "disabled"], default: "active" },
   inviteToken: { type: String, index: true },
+  inviteExpires: { type: Date },
+  invitedBy: { type: String, default: "" },
   resetToken: { type: String, index: true },
   resetExpires: { type: Date },
+  // One-time sign-in code (phone or email), stored hashed
+  otpHash: { type: String, default: "" },
+  otpExpires: { type: Date },
+  otpTries: { type: Number, default: 0 },
   lastLoginAt: { type: Date },
 }, opts);
 export const User = mk("User", userSchema);
@@ -143,6 +161,7 @@ const employeeSchema = new Schema({
   address: { type: String, default: "" },
   emergencyContact: { type: String, default: "" },
   kioskPin: { type: String, default: "" },
+  kioskTries: { type: Number, default: 0 },
   leaveTaken: { type: Map, of: Number, default: {} },
   documents: { type: [{ name: String, kind: String, size: String, uploadedAt: Date }], default: [] },
   // Interns, NYSC, trainees
@@ -253,6 +272,10 @@ const payrollRunSchema = new Schema({
   pension: { type: Number, default: 0 },
   payDate: Date,
   history: { type: [{ step: String, by: String, at: Date }], default: [] },
+  bankRef: { type: String, default: "" },
+  paidAt: Date,
+  // Statutory remittances for this run: paye, pension, nhf, nsitf
+  remittances: { type: [{ key: String, filedAt: Date, by: String, ref: String }], default: [] },
 }, opts);
 payrollRunSchema.index({ companyId: 1, period: 1 }, { unique: true });
 export const PayrollRun = mk("PayrollRun", payrollRunSchema);
@@ -286,6 +309,10 @@ const jobSchema = new Schema({
   closesAt: Date,
   startDate: Date,
   durationMonths: Number,
+  // Set in the HR app's job editor
+  questions: { type: [{ text: String, kind: { type: String, default: "text" } }], default: [] },
+  hiringManagerId: { type: ObjectId, ref: "Employee" },
+  internalFirst: { type: Boolean, default: false },
 }, opts);
 export const Job = mk("Job", jobSchema);
 
@@ -313,7 +340,9 @@ const applicationSchema = new Schema({
   acceptance: {
     department: String, mentorId: { type: ObjectId, ref: "Employee" }, start: Date, end: Date, stipend: Number,
     letterRef: String, sentAt: Date, acceptedAt: Date, declinedAt: Date, token: String,
+    cohortId: { type: ObjectId, ref: "Cohort" }, employeeId: { type: ObjectId, ref: "Employee" },
   },
+  schoolNote: String,
   schoolConfirmedAt: Date,
   supervisorToken: String,
 }, opts);
@@ -341,6 +370,10 @@ const offerSchema = new Schema({
   startDate: Date,
   status: { type: String, enum: ["draft", "sent", "accepted", "declined"], default: "draft" },
   sentAt: Date,
+  probationMonths: { type: Number, default: 3 },
+  respondBy: Date,
+  preparedBy: String,
+  employeeId: { type: ObjectId, ref: "Employee" },
 }, opts);
 export const Offer = mk("Offer", offerSchema);
 
@@ -419,7 +452,13 @@ const projectSchema = new Schema({
   start: Date, end: Date,
   progress: { type: Number, default: 0 },
   budgetHours: Number,
-  members: { type: [{ employeeId: { type: ObjectId, ref: "Employee" }, role: String, percent: Number }], default: [] },
+  departments: { type: [String], default: [] },
+  ownerId: { type: ObjectId, ref: "Employee" },
+  description: { type: String, default: "" },
+  budget: { type: Number, default: 0 },
+  spent: { type: Number, default: 0 },
+  milestones: { type: [{ title: String, due: Date, done: { type: Boolean, default: false } }], default: [] },
+  members: { type: [{ employeeId: { type: ObjectId, ref: "Employee" }, role: String, percent: Number, start: Date, end: Date }], default: [] },
 }, opts);
 export const Project = mk("Project", projectSchema);
 
@@ -438,6 +477,8 @@ export const Announcement = mk("Announcement", announcementSchema);
 const conversationSchema = new Schema({
   companyId: { type: ObjectId, required: true, index: true },
   participants: { type: [{ type: ObjectId, ref: "Employee" }], index: true },
+  // Set for group chats
+  name: { type: String, default: "" },
   lastMessageAt: Date,
 }, opts);
 export const Conversation = mk("Conversation", conversationSchema);
