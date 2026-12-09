@@ -26,7 +26,7 @@ import Link from "next/link";
  */
 
 const button =
-  "inline-flex items-center justify-center whitespace-nowrap rounded-[9px] border px-4 py-[9px] font-sans text-sm font-semibold leading-[1.45] transition-colors";
+  "inline-flex items-center justify-center whitespace-nowrap rounded-[9px] border px-4 py-2.25 font-sans text-sm font-semibold leading-[1.45] transition-colors";
 const outline = `${button} border-[#d5dae1] bg-white text-ink hover:bg-surface`;
 const primary = `${button} border-transparent bg-teal text-white hover:bg-teal-600`;
 

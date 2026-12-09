@@ -91,7 +91,7 @@ export async function AppShell({ ctx, children }: { ctx: Ctx; children: ReactNod
   return (
     <div style={brand} className="min-h-full bg-surface md:flex">
       {/* Sidebar: icons only on tablets, full on laptops and desktops */}
-      <aside className="sticky top-0 hidden h-screen w-19 shrink-0 flex-col gap-3.5 overflow-y-auto bg-brand px-3 py-4.5 text-[#c9d2e3] md:flex xl:w-[256px] xl:px-3.5">
+      <aside className="sticky top-0 hidden h-screen w-19 shrink-0 flex-col gap-3.5 overflow-y-auto bg-brand px-3 py-4.5 text-[#c9d2e3] md:flex xl:w-64 xl:px-3.5">
         <Link href={ctx.role === "employee" || ctx.role === "intern" ? "/me" : "/dashboard"} className="flex items-center justify-center gap-2.75 px-0 py-1 no-underline xl:justify-start xl:px-2">
           <span className="grid size-9.5 shrink-0 place-items-center rounded-[10px] bg-brand-highlight font-display text-[15px] font-extrabold text-brand">{c.initials}</span>
           <span className="hidden min-w-0 xl:block">

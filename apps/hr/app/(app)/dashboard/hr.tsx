@@ -154,7 +154,7 @@ export async function HrDashboard({ ctx }: { ctx: Ctx }) {
           {upcoming.length ? (
             <ul className="list">
               {upcoming.slice(0, 5).map((u) => (
-                <li key={u.title}><span className="grid size-[34px] shrink-0 place-items-center rounded-[9px] bg-surface text-muted"><u.icon size={16} aria-hidden /></span><span className="min-w-0 flex-1 text-[14.5px]">{u.title}</span><span className="text-[12.5px] text-muted">{u.when}</span></li>
+                <li key={u.title}><span className="grid size-8.5 shrink-0 place-items-center rounded-[9px] bg-surface text-muted"><u.icon size={16} aria-hidden /></span><span className="min-w-0 flex-1 text-[14.5px]">{u.title}</span><span className="text-[12.5px] text-muted">{u.when}</span></li>
               ))}
             </ul>
           ) : <p className="flex items-center gap-2 text-muted"><AlertTriangle size={15} aria-hidden />Nothing in the next few weeks.</p>}

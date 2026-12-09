@@ -39,7 +39,7 @@ const BTN = {
   navy: "bg-navy text-white hover:bg-navy-700",
   gold: "bg-gold text-navy hover:brightness-95",
 } as const;
-const SIZE = { md: "h-11 px-[18px] text-[15px]", lg: "h-13 px-6 text-base" } as const;
+const SIZE = { md: "h-11 px-4.5 text-[15px]", lg: "h-13 px-6 text-base" } as const;
 
 export function buttonClass(variant: keyof typeof BTN = "primary", size: keyof typeof SIZE = "md", className?: string) {
   return cn("inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[10px] font-semibold transition disabled:opacity-60", BTN[variant], SIZE[size], className);
