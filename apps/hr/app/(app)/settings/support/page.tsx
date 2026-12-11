@@ -66,7 +66,7 @@ export default async function SupportPage({ searchParams }: PageProps<"/settings
               {sel.messages.filter((m) => !m.internal).map((m, i) => (
                 <li key={i} className={cn("flex items-start gap-3", m.glomac && "flex-row-reverse")}>
                   <Avatar name={m.glomac ? "Glomac Support" : m.from ?? "You"} size={34} />
-                  <div className={cn("min-w-0 max-w-[32rem] rounded-2xl px-4 py-3", m.glomac ? "bg-teal-50" : "bg-surface")}>
+                  <div className={cn("min-w-0 max-w-lg rounded-2xl px-4 py-3", m.glomac ? "bg-teal-50" : "bg-surface")}>
                     <div className="flex items-baseline justify-between gap-4"><b className="text-[14px] font-semibold">{m.glomac ? "Glomac Support" : m.from}</b><span className="shrink-0 text-[12px] text-muted">{fmt(m.at)}</span></div>
                     <p className="mt-1.5 text-[14px] leading-relaxed whitespace-pre-line">{m.body}</p>
                   </div>
