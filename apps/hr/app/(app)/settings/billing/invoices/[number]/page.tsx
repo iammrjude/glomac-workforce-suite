@@ -5,7 +5,7 @@ import { Badge, LinkBtn, PageHead } from "@/components/ui";
 import { PrintButton } from "@/components/client";
 import { naira } from "@/lib/data";
 import { requireRole } from "@/lib/session";
-import { dlong } from "@/lib/time";
+import { dlong, invoicePeriod } from "@/lib/time";
 
 export const instant = false;
 export const metadata: Metadata = { title: "Invoice" };
@@ -32,7 +32,7 @@ export default async function InvoicePage({ params }: PageProps<"/settings/billi
         <table className="t">
           <thead><tr><th>Item</th><th className="num">Amount</th></tr></thead>
           <tbody>
-            <tr><td>Workforce Suite {plan?.name ?? inv.planKey} plan · {inv.period}</td><td className="num">{naira(inv.amount)}</td></tr>
+            <tr><td>Workforce Suite {plan?.name ?? inv.planKey} plan · {invoicePeriod(inv.period)}</td><td className="num">{naira(inv.amount)}</td></tr>
             <tr><td className="text-muted">VAT 7.5%</td><td className="num">{naira(inv.vat)}</td></tr>
             <tr><td className="font-bold">Total</td><td className="num font-display text-[17px] font-bold">{naira((inv.amount ?? 0) + (inv.vat ?? 0))}</td></tr>
           </tbody>

@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Accept invitation" };
 export default async function InvitePage({ params }: PageProps<"/invite/[token]">) {
   const { token } = await params;
   await connect();
-  const user = await User.findOne({ inviteToken: token, status: "invited" }).lean();
+  const user = await User.findOne({ inviteToken: token, status: "invited", role: { $ne: "glomac_admin" }, companyId: { $ne: null } }).lean();
   const company = user?.companyId ? await Company.findById(user.companyId).select("name initials colors").lean() : null;
   const expired = user?.inviteExpires ? new Date(user.inviteExpires) < new Date() : false;
   const expires = user?.inviteExpires ?? (user ? new Date(new Date(user.createdAt as unknown as string).getTime() + 7 * 864e5) : null);

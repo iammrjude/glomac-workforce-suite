@@ -8,7 +8,7 @@ export const SETTINGS = [
   ["company", "Company & branding"], ["org", "Departments & locations"], ["staff-types", "Staff types"], ["approval-chains", "Approval chains"],
   ["leave", "Leave policies"], ["reviews", "Review templates"], ["certificates", "Certificate templates"], ["checklists", "Checklist templates"],
   ["salary", "Salary structures"], ["users", "Users & roles"], ["modules", "Modules"], ["integrations", "Integrations"],
-  ["security", "Security & sign-in"], ["emails", "Email templates"], ["audit", "Audit log"], ["billing", "Plan & billing"],
+  ["security", "Security & sign-in"], ["emails", "Email templates"], ["audit", "Audit log"], ["billing", "Plan & billing"], ["support", "Glomac support"],
 ] as const;
 
 /** The settings menu: a list on laptops, a scrolling row on phones. */

@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { buttonClass, cn } from "@/components/ui";
 
-const PLANS: Array<[limit: number, name: string, monthly: number, yearly: number]> = [
+export type CalcPlan = [limit: number, name: string, monthly: number, yearly: number];
+/** Used until the live prices load. */
+export const DEFAULT_PLANS: CalcPlan[] = [
   [10, "Free", 0, 0],
   [50, "Small", 50000, 500000],
   [150, "Medium", 120000, 1200000],
@@ -28,18 +30,18 @@ function Stepper({ label, sub, value, onChange }: { label: string; sub: string; 
   );
 }
 
-export function PriceCalculator() {
+export function PriceCalculator({ plans = DEFAULT_PLANS, vat = 7.5 }: { plans?: CalcPlan[]; vat?: number }) {
   const [full, setFull] = useState(22);
   const [half, setHalf] = useState(6);
   const [yearly, setYearly] = useState(false);
   const seats = full + half / 2;
-  const plan = PLANS.find((p) => seats <= p[0]);
+  const plan = plans.find((p) => seats <= p[0]);
   let name = "Enterprise", price = "Let’s talk", per = "", note = "Over 500 seats: custom price and contract.";
   if (plan) {
     name = plan[1];
     if (plan[2] === 0) { price = "₦0"; per = "free for ever"; note = "Upgrade any time as you grow."; }
-    else if (yearly) { price = naira(plan[3]); per = "a year + 7.5% VAT"; note = `Yearly saves ${naira(plan[2] * 12 - plan[3])} — two months free.`; }
-    else { price = naira(plan[2]); per = "a month + 7.5% VAT"; note = "Switch to yearly and get two months free."; }
+    else if (yearly) { price = naira(plan[3]); per = `a year + ${vat}% VAT`; note = plan[2] * 12 > plan[3] ? `Yearly saves ${naira(plan[2] * 12 - plan[3])}.` : ""; }
+    else { price = naira(plan[2]); per = `a month + ${vat}% VAT`; note = plan[2] * 12 > plan[3] ? `Switch to yearly and save ${naira(plan[2] * 12 - plan[3])}.` : ""; }
   }
   const tab = (on: boolean) => cn("h-10 flex-1 rounded-lg px-4 text-sm font-semibold sm:flex-none", on ? "bg-white text-navy shadow-[0_1px_2px_rgba(0,0,0,.08)]" : "text-muted");
   return (
@@ -57,7 +59,7 @@ export function PriceCalculator() {
         <span className="text-sm text-[#c9d2e3]">{seats % 1 ? seats.toFixed(1) : seats} seats · {name} plan</span>
         <b className="font-display text-4xl font-extrabold sm:text-5xl">{price}</b>
         {per ? <span className="text-[#c9d2e3]">{per}</span> : null}
-        <p className="mt-2 text-sm text-gold">{note}</p>
+        {note ? <p className="mt-2 text-sm text-gold">{note}</p> : null}
         <Link href={plan ? "/sign-up" : "/contact?topic=demo"} className={buttonClass("gold", "lg", "mt-4")}>{plan ? "Start free trial" : "Talk to sales"}</Link>
       </div>
     </div>

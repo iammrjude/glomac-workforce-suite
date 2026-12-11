@@ -8,7 +8,7 @@ It shares two packages with the other apps: `packages/ui` (colours, fonts, style
 | Address | Page |
 | --- | --- |
 | `/` | Home |
-| `/features`, `/solutions`, `/pricing` (with price calculator), `/security`, `/about` | Marketing pages |
+| `/features`, `/solutions`, `/pricing` (with price calculator; prices and plan lists come from the owner console), `/security`, `/about` | Marketing pages |
 | `/contact` → `/contact/thanks` | Book a demo (saved as a lead in MongoDB) |
 | `/help` | Help centre with search |
 | `/sign-up` → `/sign-up/done` | Creates a company workspace and its owner |

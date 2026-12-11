@@ -2,7 +2,7 @@ import { Types } from "mongoose";
 import { hashPassword, randomToken } from "./auth.ts";
 import {
   type Role,
-  AuditLog, Certificate, Company, CoopMember, Employee, Notification, PAYROLL_STEPS, PayrollRun, Payslip, User,
+  AuditLog, Certificate, Company, CoopMember, Employee, Invoice, Notification, PAYROLL_STEPS, PayrollRun, Payslip, PlatformEvent, PlatformSettings, User,
 } from "./models.ts";
 import { calculatePay } from "./payroll.ts";
 
@@ -50,6 +50,8 @@ export async function nextStaffNo(companyId: Types.ObjectId, prefix: string): Pr
 /** Website sign-up: create the company, its owner account and the owner's staff record. */
 export async function createCompanyWithOwner(input: {
   companyName: string; name: string; email: string; password?: string; phone?: string; size?: string; industry?: string; slug?: string;
+  /** Set by the owner console, which records its own activity entry. */
+  quiet?: boolean;
 }) {
   const email = input.email.toLowerCase().trim();
   if (await User.exists({ email })) throw new Error("An account with this email already exists. Sign in instead.");
@@ -57,9 +59,10 @@ export async function createCompanyWithOwner(input: {
   let slug = base;
   let i = 1;
   while (await Company.exists({ slug })) slug = `${base}-${++i}`;
+  const trialDays = (await platformSettings()).pricing?.trialDays ?? 14;
   const company = await Company.create({
     name: input.companyName.trim(), slug, initials: initialsOf(input.companyName), size: input.size ?? "", industry: input.industry ?? "",
-    phone: input.phone ?? "", email, status: "trial", planKey: "free", trialEndsAt: new Date(Date.now() + 14 * 864e5), setupStep: 1,
+    phone: input.phone ?? "", email, status: "trial", planKey: "free", trialEndsAt: new Date(Date.now() + trialDays * 864e5), setupStep: 1, customerSince: new Date(),
   });
   const prefix = company.initials.slice(0, 3).toUpperCase();
   const employee = await Employee.create({
@@ -74,6 +77,7 @@ export async function createCompanyWithOwner(input: {
     status: input.password ? "active" : "invited", inviteToken,
   });
   await audit(company._id, input.name, "Created company account", company.name);
+  if (!input.quiet) await platformEvent("trial", `${company.name} started a ${trialDays}-day trial`, company._id);
   return { company, user, employee, inviteToken };
 }
 
@@ -145,4 +149,59 @@ export async function createInvite(companyId: Types.ObjectId, input: { name: str
     inviteExpires: new Date(Date.now() + 7 * 864e5), invitedBy: input.invitedBy ?? "",
   });
   return token;
+}
+
+/* ───────────── Billing and the owner console ───────────── */
+
+/** The platform settings document, created with defaults the first time it is needed. */
+export async function platformSettings() {
+  const found = await PlatformSettings.findOne({ key: "platform" }).lean();
+  if (found) return found;
+  await PlatformSettings.updateOne({ key: "platform" }, { $setOnInsert: { key: "platform" } }, { upsert: true });
+  return (await PlatformSettings.findOne({ key: "platform" }).lean())!;
+}
+
+/** Next invoice number for the year, e.g. INV-2026-0331. Numbers keep going up and never repeat. */
+export async function nextInvoiceNumber(year = new Date().getUTCFullYear()): Promise<string> {
+  const prefix = `INV-${year}-`;
+  const last = await Invoice.find({ number: new RegExp(`^${prefix}\\d+$`) }).select("number").lean();
+  let n = last.reduce((m, i) => Math.max(m, Number(i.number.slice(prefix.length)) || 0), 0) + 1;
+  while (await Invoice.exists({ number: `${prefix}${String(n).padStart(4, "0")}` })) n++;
+  return `${prefix}${String(n).padStart(4, "0")}`;
+}
+
+/** Paystack's local fee: cards 1.5% + ₦100 (no ₦100 under ₦2,500), capped at ₦2,000; bank transfers ₦50; USSD 1.5%. */
+export function paystackFee(amount: number, method: string): number {
+  if (method === "transfer") return 50;
+  if (method === "ussd") return Math.round(amount * 0.015);
+  if (method !== "card") return 0;
+  return Math.min(2000, Math.round(amount * 0.015 + (amount >= 2500 ? 100 : 0)));
+}
+
+/** Staff types that count as half a seat on every plan. */
+export const HALF_SEAT_TYPES = ["intern", "nysc", "apprentice", "casual"];
+
+/** People and seats for each company (people who have left are not counted). */
+export async function seatsByCompany(companyIds?: Types.ObjectId[], halfTypes = HALF_SEAT_TYPES) {
+  const match: Record<string, unknown> = { status: { $ne: "exited" } };
+  if (companyIds) match.companyId = { $in: companyIds };
+  const rows = await Employee.aggregate<{ _id: Types.ObjectId; people: number; half: number }>([
+    { $match: match },
+    { $group: { _id: "$companyId", people: { $sum: 1 }, half: { $sum: { $cond: [{ $in: ["$staffType", halfTypes] }, 1, 0] } } } },
+  ]);
+  return new Map(rows.map((r) => [String(r._id), { people: r.people, seats: r.people - r.half / 2 }]));
+}
+
+/** Record something for the console's activity feed. */
+export type EventKind = "trial" | "payment" | "payment_failed" | "plan" | "people" | "company" | "invoice" | "licence" | "support" | "settings";
+export async function platformEvent(kind: EventKind, text: string, companyId?: Types.ObjectId | string | null, by = "") {
+  await PlatformEvent.create({ kind, text, companyId: companyId ? oid(String(companyId)) : undefined, by });
+}
+
+/** "phone", "tablet" or "desktop" from a browser's user-agent text. */
+export function deviceFrom(userAgent: string | null | undefined): "phone" | "tablet" | "desktop" {
+  const ua = (userAgent ?? "").toLowerCase();
+  if (/ipad|tablet|(android(?!.*mobile))/.test(ua)) return "tablet";
+  if (/mobi|iphone|android|opera mini|kaios/.test(ua)) return "phone";
+  return "desktop";
 }

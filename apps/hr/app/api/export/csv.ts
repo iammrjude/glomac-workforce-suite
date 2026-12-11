@@ -3,8 +3,10 @@ import { connect, Employee } from "@workforce/db";
 import { getSession } from "@/lib/session";
 
 const cell = (v: unknown) => {
-  const s = v == null ? "" : v instanceof Date ? v.toISOString().slice(0, 10) : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  let s = v == null ? "" : v instanceof Date ? v.toISOString().slice(0, 10) : String(v);
+  // Stop spreadsheet formulas sneaking in through names or notes (=, +, -, @ at the start), but keep negative numbers
+  if (typeof v === "string" && /^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`;
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
 /** Build a CSV download (opens in Excel). */

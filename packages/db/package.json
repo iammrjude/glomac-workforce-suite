@@ -10,6 +10,7 @@
   },
   "scripts": {
     "seed": "node --env-file-if-exists=.env.local src/seed.ts",
+    "console-owner": "node --env-file-if-exists=.env.local src/console-owner.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

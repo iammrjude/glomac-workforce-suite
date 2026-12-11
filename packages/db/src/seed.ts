@@ -38,15 +38,15 @@ async function main() {
 
   /* ── Plans ── */
   await M.Plan.insertMany([
-    { key: "free", name: "Free", minPeople: 1, maxPeople: 10, priceMonthly: 0, priceYearly: 0, features: ["People records", "Leave", "Announcements"] },
-    { key: "small", name: "Small", minPeople: 11, maxPeople: 50, priceMonthly: 50000, priceYearly: 500000, features: ["Everything in Free", "Payroll", "Hiring", "Attendance"] },
-    { key: "medium", name: "Medium", minPeople: 51, maxPeople: 150, priceMonthly: 120000, priceYearly: 1200000, features: ["Everything in Small", "Interns and trainees", "Performance", "Training"] },
-    { key: "large", name: "Large", minPeople: 151, maxPeople: 500, priceMonthly: 280000, priceYearly: 2800000, features: ["Everything in Medium", "Analytics", "Priority support"] },
-    { key: "enterprise", name: "Enterprise", minPeople: 501, maxPeople: 100000, priceMonthly: 0, priceYearly: 0, features: ["Custom price", "Dedicated support", "Custom integrations"] },
+    { key: "free", name: "Free", minPeople: 1, maxPeople: 10, priceMonthly: 0, priceYearly: 0, storageGB: 1, features: ["Core HR and leave", "Mobile app", "1 admin"] },
+    { key: "small", name: "Small", minPeople: 11, maxPeople: 50, priceMonthly: 50000, priceYearly: 500000, storageGB: 10, features: ["Everything in Free", "Payroll and filings", "Recruitment", "5 admins"] },
+    { key: "medium", name: "Medium", minPeople: 51, maxPeople: 150, priceMonthly: 120000, priceYearly: 1200000, storageGB: 25, features: ["Everything in Small", "Performance and training", "Interns and logbooks", "Kiosk clock-in"] },
+    { key: "large", name: "Large", minPeople: 151, maxPeople: 500, priceMonthly: 280000, priceYearly: 2800000, storageGB: 100, features: ["Everything in Medium", "Custom approval chains", "API access", "Priority support"] },
+    { key: "enterprise", name: "Enterprise", minPeople: 501, maxPeople: 100000, priceMonthly: 0, priceYearly: 0, storageGB: 500, features: ["Everything in Large", "Single sign-on", "Dedicated manager", "Custom contract"] },
   ]);
 
   /* ── Glomac console admin ── */
-  await M.User.create({ email: "admin@theglomacgroup.com", name: "Glomac Platform Team", role: "glomac_admin", passwordHash: pw });
+  await M.User.create({ email: "admin@theglomacgroup.com", name: "Glomac Platform Team", role: "glomac_admin", consoleRole: "owner", passwordHash: pw });
 
   /* ── Acme Nigeria Ltd ── */
   const acme = await M.Company.create({
@@ -376,37 +376,192 @@ async function main() {
     if (no === "GL-0002") await M.User.create({ email: "amaka@theglomacgroup.com", name, role: "hr", companyId: glomac._id, employeeId: e._id, passwordHash: pw });
   }
 
-  /* ── Other client companies (for the console) ── */
-  const others: Array<[string, string, string, "active" | "trial" | "read_only", number]> = [
-    ["Kano Agro Mills", "kano-agro", "large", "active", 310], ["Lekki Dental Clinic", "lekki-dental", "small", "trial", 18],
-    ["Ibadan Logistics", "ibadan-logistics", "small", "read_only", 42], ["Port Harcourt Engineering", "ph-engineering", "medium", "active", 96], ["Abuja Schools Trust", "abuja-schools", "small", "active", 35],
+  /* ── Client companies for the owner console (the design's sample clients) ── */
+  const now = new Date();
+  const ago = (days: number, h = 9) => { const d = new Date(now.getTime() - days * 864e5); d.setUTCHours(h - 1, 0, 0, 0); return d; };
+  const ahead = (days: number) => new Date(now.getTime() + days * 864e5);
+  const monthStart = (back: number) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 1, 8));
+  const FIRST = ["Chidi", "Ngozi", "Musa", "Aisha", "Emeka", "Funke", "Ibrahim", "Halima", "Tolu", "Kelechi", "Bisi", "Uche", "Zainab", "Segun", "Amina", "Obinna", "Yemi", "Fatima", "Ifeanyi", "Ruth", "Sani", "Joy", "Dayo", "Blessing", "Tunde", "Chioma", "Bala", "Esther", "Kunle", "Hauwa"];
+  const LAST = ["Okafor", "Adebayo", "Bello", "Eze", "Okeke", "Ibrahim", "Adeyemi", "Nwosu", "Danjuma", "Ogunleye", "Umar", "Etim", "Afolabi", "Abubakar", "Nnamdi", "Oyelaran", "Ekpo", "Lawal", "Obi", "Garba"];
+  type Client = { name: string; slug: string; plan: string; status: "trial" | "active"; people: number; half: number; owner: string; title: string; state: string; since: string; industry: string; storageMB: number; price?: number; email: string };
+  const clients: Client[] = [
+    { name: "Delta Energy Services", slug: "delta-energy", plan: "enterprise", status: "active", people: 640, half: 104, owner: "Olumide Ajayi", title: "Group HR Director", state: "Delta", since: "2025-03-01", industry: "Oil and gas", storageMB: 2450, price: 650000, email: "olumide.ajayi@deltaenergy.ng" },
+    { name: "Kano Agro Processors", slug: "kano-agro", plan: "large", status: "active", people: 212, half: 46, owner: "Aminu Sule", title: "Managing Director", state: "Kano", since: "2025-06-01", industry: "Agriculture", storageMB: 1130, email: "aminu.sule@kanoagro.ng" },
+    { name: "Port Harcourt Marine Services", slug: "phmarine", plan: "medium", status: "active", people: 120, half: 18, owner: "Ebiere Tamuno", title: "HR Manager", state: "Rivers", since: "2026-01-01", industry: "Marine services", storageMB: 610, email: "ebiere.tamuno@phmarine.ng" },
+    { name: "Lagos Bright Schools", slug: "lagos-bright", plan: "medium", status: "active", people: 96, half: 24, owner: "Mrs. Bola Ade", title: "Proprietress", state: "Lagos", since: "2025-08-01", industry: "Education", storageMB: 920, email: "bola.ade@lagosbright.ng" },
+    { name: "Enugu Logistics", slug: "enugu-logistics", plan: "medium", status: "active", people: 74, half: 16, owner: "Ikenna Eze", title: "Operations Director", state: "Enugu", since: "2026-04-01", industry: "Logistics", storageMB: 410, email: "ikenna.eze@enugulogistics.ng" },
+    { name: "Ibadan Foods", slug: "ibadan-foods", plan: "small", status: "trial", people: 41, half: 8, owner: "Wale Adisa", title: "Managing Director", state: "Oyo", since: "", industry: "Food processing", storageMB: 120, email: "wale.adisa@ibadanfoods.ng" },
+    { name: "Sunrise Clinics", slug: "sunrise-clinics", plan: "small", status: "active", people: 28, half: 4, owner: "Dr. Hassan Lawal", title: "Medical Director", state: "FCT", since: "2026-09-01", industry: "Healthcare", storageMB: 310, email: "hassan.lawal@sunriseclinics.ng" },
+    { name: "Calabar Hotels", slug: "calabar-hotels", plan: "small", status: "active", people: 22, half: 4, owner: "Edidiong Bassey", title: "Owner", state: "Cross River", since: "2026-05-01", industry: "Hospitality", storageMB: 90, email: "edidiong@calabarhotels.ng" },
+    { name: "Abuja Tech Hub", slug: "abuja-tech-hub", plan: "free", status: "active", people: 8, half: 0, owner: "Zara Musa", title: "Founder", state: "FCT", since: "2026-10-01", industry: "Technology", storageMB: 40, email: "zara@abujatechhub.ng" },
+    { name: "Jos Crafts Co-op", slug: "jos-crafts", plan: "free", status: "active", people: 6, half: 2, owner: "Esther Dung", title: "Coordinator", state: "Plateau", since: "2026-07-01", industry: "Crafts", storageMB: 25, email: "esther@joscrafts.ng" },
   ];
-  const companies = [{ c: acme, people: 128 }];
-  for (const [name, slug, planKey, status, people] of others) {
-    const c = await M.Company.create({ name, slug, initials: name.split(" ").map((w) => w[0]).join("").slice(0, 2), planKey, status, setupDone: true, email: `hr@${slug}.ng`, trialEndsAt: status === "trial" ? new Date(Date.now() + 5 * 864e5) : undefined });
-    companies.push({ c, people });
-    await M.Employee.create({ companyId: c._id, staffNo: "HR-0001", name: "HR Admin", email: `hr@${slug}.ng`, jobTitle: "HR", monthlyGross: 500000 });
+  // Acme is the main HR demo company; in the console it is a Small client since February 2026.
+  await M.Company.updateOne({ _id: acme._id }, { $set: { planKey: "small", status: "active", customerSince: D("2026-02-01"), storageMB: 2150, addOns: [] } });
+  await M.Company.updateOne({ _id: glomac._id }, { $set: { customerSince: D("2024-01-08") } });
+  const byName = new Map<string, Types.ObjectId>([[acme.name, acme._id]]);
+  const ownerOf = new Map<string, string>([[acme.name, "Adaeze Nwosu"]]);
+  const staffOf = new Map<string, Types.ObjectId[]>();
+  staffOf.set(acme.name, (await M.Employee.find({ companyId: acme._id }).select("_id").lean()).map((e) => e._id));
+  for (const c of clients) {
+    const initials = c.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+    const co = await M.Company.create({
+      name: c.name, slug: c.slug, initials, industry: c.industry, state: c.state, planKey: c.plan, status: c.status, setupDone: true, setupStep: 6,
+      email: c.email, customerSince: c.since ? D(c.since) : ago(2, 7), trialEndsAt: c.status === "trial" ? ahead(5) : undefined, storageMB: c.storageMB, customPrice: c.price ?? 0,
+      address: `${c.state === "FCT" ? "Abuja" : c.state}, Nigeria`, departments: ["Management", "Operations", "Finance", "Sales"], locations: [c.state === "FCT" ? "Abuja" : c.state],
+      addOns: c.plan === "enterprise" ? ["learning", "alerts"] : [],
+      security: { twoFactor: false, sessionHours: 12, allowGlomacSupport: c.slug === "phmarine" },
+    });
+    byName.set(c.name, co._id);
+    ownerOf.set(c.name, c.owner);
+    const prefix = initials;
+    const ownerEmp = await M.Employee.create({ companyId: co._id, staffNo: `${prefix}-0001`, name: c.owner, email: c.email, jobTitle: c.title, department: "Management", monthlyGross: 900000, startDate: co.customerSince });
+    await M.User.create({ email: c.email, name: c.owner, role: "owner", companyId: co._id, employeeId: ownerEmp._id, passwordHash: pw });
+    const rest = Array.from({ length: c.people - 1 }, (_, i) => {
+      const type = i < c.half ? (["intern", "nysc", "casual", "apprentice"] as const)[i % 4] : (i % 9 === 0 ? "contract" : "full_time");
+      return {
+        companyId: co._id, staffNo: `${prefix}-${String(i + 2).padStart(4, "0")}`, name: `${FIRST[(i * 7 + c.people) % FIRST.length]} ${LAST[(i * 3 + c.half) % LAST.length]}`,
+        staffType: type, jobTitle: type === "full_time" ? "Officer" : type === "contract" ? "Contract officer" : type === "casual" ? "Casual worker" : "Trainee",
+        department: ["Operations", "Finance", "Sales", "Operations"][i % 4], monthlyGross: type === "full_time" ? 250000 + (i % 7) * 40000 : 80000, startDate: co.customerSince,
+      };
+    });
+    const ids: Types.ObjectId[] = [ownerEmp._id];
+    for (let i = 0; i < rest.length; i += 500) ids.push(...(await M.Employee.insertMany(rest.slice(i, i + 500))).map((e) => e._id));
+    staffOf.set(c.name, ids);
   }
-  companies.push({ c: glomac, people: 3 });
-  const prices: Record<string, number> = { free: 0, small: 45000, medium: 120000, large: 300000 };
-  let inv = 1;
-  for (const { c } of companies) {
-    for (const period of ["2026-09", "2026-10", "2026-11", "2026-12"]) {
-      const amount = prices[c.planKey ?? "free"] ?? 0;
-      if (!amount) continue;
-      const overdue = c.status === "read_only" && period >= "2026-11";
-      await M.Invoice.create({
-        companyId: c._id, number: `GLM-INV-${String(inv++).padStart(5, "0")}`, period, planKey: c.planKey, amount, vat: amount * 0.075,
-        status: period === "2026-12" ? "due" : overdue ? "overdue" : "paid", issuedAt: D(`${period}-01`), dueAt: D(`${period}-14`), paidAt: period === "2026-12" || overdue ? undefined : D(`${period}-05`), method: "Paystack",
+
+  /* Invoices: monthly, VAT 7.5%, mostly paid. Two are overdue and one card payment failed. */
+  const FEE = (amount: number, method: string) => (method === "transfer" ? 50 : method === "card" ? Math.min(2000, Math.round(amount * 0.015 + 100)) : 0);
+  const priceOf: Record<string, number> = { small: 50000, medium: 120000, large: 280000 };
+  let invNo = 140;
+  const plans = new Map((await M.Plan.find().lean()).map((p) => [p.key, p]));
+  const allClients = [...clients.map((c) => ({ name: c.name, plan: c.plan, status: c.status, since: c.since, price: c.price ?? 0 })), { name: acme.name, plan: "small", status: "active" as const, since: "2026-02-01", price: 0 }];
+  const invoiceDocs: Array<Record<string, unknown>> = [];
+  for (const c of allClients) {
+    const base = c.price || priceOf[c.plan] || 0;
+    if (!base || c.status === "trial") continue;
+    const plan = plans.get(c.plan)!;
+    const sinceMonths = Math.max(0, (now.getUTCFullYear() - Number(c.since.slice(0, 4))) * 12 + now.getUTCMonth() - (Number(c.since.slice(5, 7)) - 1));
+    const held = c.name === "Port Harcourt Marine Services" || c.name === "Calabar Hotels";
+    for (let back = Math.min(sinceMonths, 10); back >= (held ? 1 : 0); back--) {
+      if (back === 0 && now.getUTCDate() < 2) continue;
+      const issued = monthStart(back);
+      const method = c.name === "Kano Agro Processors" || c.name === "Enugu Logistics" ? "transfer" : back % 4 === 2 ? "transfer" : "card";
+      const vat = Math.round(base * 0.075);
+      const overdueDays = c.name === "Port Harcourt Marine Services" && back === 1 ? 22 : c.name === "Calabar Hotels" && back === 1 ? 45 : 0;
+      const issuedAt = overdueDays ? ago(overdueDays, 9) : issued;
+      const paidAt = overdueDays ? undefined : new Date(Math.min(now.getTime() - 36e5, issued.getTime() + (c.name === "Lagos Bright Schools" && back === 1 ? 22 : back % 3) * 864e5));
+      invoiceDocs.push({
+        companyId: byName.get(c.name), number: "", period: `${issuedAt.getUTCFullYear()}-${String(issuedAt.getUTCMonth() + 1).padStart(2, "0")}`, planKey: c.plan, amount: base, vat,
+        status: overdueDays ? "overdue" : "paid", issuedAt, dueAt: issuedAt, paidAt, method: overdueDays ? "" : method, fee: overdueDays ? 0 : FEE(base + vat, method),
+        periodStart: issuedAt, periodEnd: new Date(issuedAt.getTime() + 29 * 864e5),
+        lines: [{ description: `${plan.name} plan`, detail: `${plan.minPeople}–${plan.maxPeople > 9999 ? "+" : plan.maxPeople} people`, qty: 1, price: base }, ...(c.plan !== "free" ? [{ description: "Payroll and statutory filings", detail: "", qty: 1, price: 0 }] : [])],
+        failedAt: c.name === "Calabar Hotels" && overdueDays ? ago(1, 14) : undefined, failReason: c.name === "Calabar Hotels" && overdueDays ? "Card declined by the bank" : "",
+        remindersSent: overdueDays ? [ago(overdueDays - 3), ago(overdueDays - 7), ...(overdueDays > 14 ? [ago(overdueDays - 14)] : [])] : [],
       });
     }
-    await M.Licence.create({ companyId: c._id, key: `WFS-${randomToken(6).toUpperCase()}-${randomToken(6).toUpperCase()}`, planKey: c.planKey, seats: { free: 10, small: 50, medium: 150, large: 500 }[c.planKey ?? "free"] ?? 10, expiresAt: D("2027-11-30"), status: c.status === "suspended" ? "revoked" : "active" });
+    if (c.name === "Delta Energy Services") {
+      const next = monthStart(-1);
+      invoiceDocs.push({ companyId: byName.get(c.name), number: "", period: `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}`, planKey: "enterprise", amount: base, vat: Math.round(base * 0.075), status: "due", issuedAt: next, dueAt: next, periodStart: next, periodEnd: new Date(next.getTime() + 29 * 864e5), lines: [{ description: "Enterprise plan", detail: "Agreed contract price", qty: 1, price: base }] });
+    }
   }
+  invoiceDocs.sort((a, b) => +(a.issuedAt as Date) - +(b.issuedAt as Date));
+  for (const d of invoiceDocs) d.number = `INV-${(d.issuedAt as Date).getUTCFullYear()}-${String(++invNo).padStart(4, "0")}`;
+  await M.Invoice.insertMany(invoiceDocs);
+  await M.Company.updateOne({ _id: byName.get("Calabar Hotels") }, { $set: { lockPausedUntil: ahead(7) } });
+
+  /* Licence keys and self-hosted check-ins */
+  const lic: Array<{ name: string; key: string; plan: string; seats: number; hosting: "self" | "cloud"; servers: number; expires: Date; status: "active" | "trial" }> = [
+    { name: "Delta Energy Services", key: "WS-ENT-7Q4K-DELTA", plan: "enterprise", seats: 650, hosting: "self", servers: 2, expires: new Date(Date.UTC(now.getUTCFullYear() + 1, 2, 31)), status: "active" },
+    { name: "Kano Agro Processors", key: "WS-LRG-K9P2-KANO", plan: "large", seats: 250, hosting: "cloud", servers: 0, expires: new Date(Date.UTC(now.getUTCFullYear() + 1, 5, 30)), status: "active" },
+    { name: "Port Harcourt Marine Services", key: "WS-MED-3H8T-PHMS", plan: "medium", seats: 150, hosting: "cloud", servers: 0, expires: ahead(22), status: "active" },
+    { name: "Acme Nigeria Ltd", key: "WS-SML-A2C5-ACME", plan: "small", seats: 50, hosting: "cloud", servers: 0, expires: new Date(Date.UTC(now.getUTCFullYear() + 1, 1, 28)), status: "active" },
+    { name: "Ibadan Foods", key: "WS-TRL-Z1B6-IBFD", plan: "medium", seats: 150, hosting: "cloud", servers: 0, expires: ahead(5), status: "trial" },
+  ];
+  for (const l of lic) {
+    const doc = await M.Licence.create({ companyId: byName.get(l.name), key: l.key, planKey: l.plan, seats: l.seats, hosting: l.hosting, servers: l.servers, expiresAt: l.expires, status: l.status, issuedBy: "Glomac Platform Team" });
+    if (l.hosting === "self") {
+      const six = new Date(now); six.setUTCHours(5, 0, 0, 0);
+      await M.LicenceCheckin.insertMany([
+        { licenceId: doc._id, companyId: doc.companyId, server: "delta-hr-01", version: "2.4.1", seatsUsed: 588, standby: false, at: six },
+        { licenceId: doc._id, companyId: doc.companyId, server: "delta-hr-02", version: "2.4.1", seatsUsed: 0, standby: true, at: six },
+      ]);
+    }
+  }
+
+  /* Support inbox */
+  const ticket = (name: string, subject: string, category: string, minutesAgo: number, from: string, fromRole: string, body: string, extra: Record<string, unknown> = {}) => ({
+    companyId: byName.get(name), subject, category, from, fromRole, fromEmail: "", status: "open", priority: category === "billing" && minutesAgo < 60 ? "high" : "normal",
+    messages: [{ from, role: fromRole, body, at: new Date(now.getTime() - minutesAgo * 6e4), glomac: false }], createdAt: new Date(now.getTime() - minutesAgo * 6e4), ...extra,
+  });
   await M.SupportTicket.insertMany([
-    { companyId: acme._id, subject: "How do I add a new leave type?", from: "Funmilayo Bello", status: "open", priority: "normal", messages: [{ from: "Funmilayo Bello", body: "We want a study leave type for staff writing ICAN exams.", at: D("2026-12-03") }] },
-    { companyId: companies[3]!.c._id, subject: "Account is read-only", from: "HR Admin", status: "open", priority: "high", messages: [{ from: "HR Admin", body: "We paid by bank transfer yesterday but the account is still read-only.", at: D("2026-12-04") }] },
-    { companyId: companies[2]!.c._id, subject: "Importing staff from Excel", from: "HR Admin", status: "waiting", priority: "low", messages: [{ from: "HR Admin", body: "Which columns do you need?", at: D("2026-12-01") }, { from: "Glomac Support", body: "Please download the template from the Import page.", at: D("2026-12-01") }] },
+    ticket("Calabar Hotels", "Card payment keeps failing", "billing", 20, "Edidiong Bassey", "Owner", "Hello, our card keeps getting declined when we try to pay the overdue invoice. We don’t want the system to lock. Please help.", {
+      draft: "Hi Edidiong, thanks for flagging this. Paystack shows the bank declined the charge. You can pay by transfer to our account, or by USSD — I’ve sent both options to your email. I’ve also paused the read-only lock for 7 days.",
+    }),
+    ticket("Port Harcourt Marine Services", "Can we pay the overdue invoice in two parts?", "billing", 120, "Ebiere Tamuno", "HR Manager", "We had a slow month. Can we pay half now and half at the end of the month?"),
+    ticket("Lagos Bright Schools", "Add term-time contracts for teachers", "feature", 300, "Mrs. Bola Ade", "Proprietress", "Our teachers are paid during term only. Could you add a term-time contract type?"),
+    ticket("Enugu Logistics", "PAYE looks wrong for one driver", "payroll", 26 * 60, "Ikenna Eze", "Operations Director", "One driver’s PAYE went up this month though his pay didn’t change. Can you check?"),
+    ticket("Sunrise Clinics", "How do we add a second branch?", "howto", 2 * 24 * 60, "Dr. Hassan Lawal", "Medical Director", "We are opening a clinic in Gwarinpa. How do we add it as a location?"),
+    { ...ticket("Acme Nigeria Ltd", "How do I add a new leave type?", "howto", 6 * 24 * 60, "Funmilayo Bello", "HR", "We want a study leave type for staff writing ICAN exams."), status: "closed", closedAt: ago(5), firstReplyAt: new Date(now.getTime() - (6 * 24 * 60 - 100) * 6e4),
+      messages: [{ from: "Funmilayo Bello", role: "HR", body: "We want a study leave type for staff writing ICAN exams.", at: ago(6), glomac: false }, { from: "Glomac Support", role: "Support", body: "Go to Settings → Leave policies and add a row named Study leave.", at: new Date(ago(6).getTime() + 100 * 6e4), glomac: true }] },
   ]);
+
+  /* Activity feed */
+  await M.PlatformEvent.insertMany([
+    { kind: "people", text: "Sunrise Clinics added 6 people", companyId: byName.get("Sunrise Clinics"), createdAt: ago(21) },
+    { kind: "plan", text: "Enugu Logistics moved from Small to Medium", companyId: byName.get("Enugu Logistics"), createdAt: ago(20) },
+    { kind: "payment_failed", text: "Calabar Hotels payment failed (card declined)", companyId: byName.get("Calabar Hotels"), createdAt: ago(1, 14) },
+    { kind: "payment", text: "Lagos Bright Schools paid their November invoice", companyId: byName.get("Lagos Bright Schools"), createdAt: new Date(now.getTime() - 3 * 36e5) },
+    { kind: "trial", text: "Ibadan Foods started a 14-day trial", companyId: byName.get("Ibadan Foods"), createdAt: new Date(now.getTime() - 2 * 36e5) },
+  ]);
+
+  /* Sign-ins over the last 60 days, so Usage shows real numbers (per active user: daily ≈ 8 a month, weekly ≈ 3, rarely 1). */
+  const use: Record<string, [number, number]> = {
+    "Delta Energy Services": [0.92, 8], "Kano Agro Processors": [0.88, 8], "Port Harcourt Marine Services": [0.41, 3], "Lagos Bright Schools": [0.79, 8], "Enugu Logistics": [0.85, 8],
+    "Ibadan Foods": [0.63, 8], "Acme Nigeria Ltd": [0.85, 8], "Sunrise Clinics": [0.71, 8], "Calabar Hotels": [0.18, 1], "Abuja Tech Hub": [0.75, 3], "Jos Crafts Co-op": [0.5, 3],
+  };
+  const devices = ["phone", "desktop", "phone", "desktop", "desktop", "tablet", "phone", "desktop"] as const;
+  let batch: Array<Record<string, unknown>> = [];
+  for (const [name, [share, perMonth]] of Object.entries(use)) {
+    const staff = staffOf.get(name) ?? [];
+    const active = staff.slice(0, Math.round(staff.length * share));
+    active.forEach((employeeId, i) => {
+      for (let k = 0; k < perMonth; k++) {
+        batch.push({ companyId: byName.get(name), employeeId, device: devices[(i + k) % devices.length], at: new Date(now.getTime() - ((k * 29) / perMonth + (i % 5) * 0.1 + 0.2) * 864e5) });
+        if (k % 10 !== 9) batch.push({ companyId: byName.get(name), employeeId, device: devices[(i + k) % devices.length], at: new Date(now.getTime() - (31 + (k * 28) / perMonth) * 864e5) });
+      }
+    });
+  }
+  for (let i = 0; i < batch.length; i += 5000) await M.SignInEvent.insertMany(batch.slice(i, i + 5000), { ordered: false });
+  batch = [];
+
+  /* A little recent activity in each client, so "Features used" reflects real records */
+  const feature = (names: string[]) => names.map((n) => byName.get(n)!).filter(Boolean);
+  const everyone = [...byName.keys()];
+  const firstStaff = (n: string) => staffOf.get(n)![1] ?? staffOf.get(n)![0]!;
+  for (const id of feature(everyone.filter((n) => n !== "Jos Crafts Co-op"))) {
+    const n = [...byName].find(([, v]) => v === id)![0];
+    if (n !== acme.name) await M.LeaveRequest.create({ companyId: id, employeeId: firstStaff(n), type: "annual", start: ahead(10), end: ahead(12), days: 3, status: "pending" });
+  }
+  for (const n of everyone.filter((x) => !["Abuja Tech Hub", "Jos Crafts Co-op", "Ibadan Foods"].includes(x) && x !== acme.name)) {
+    const run = await M.PayrollRun.create({ companyId: byName.get(n), period: `${monthStart(1).getUTCFullYear()}-${String(monthStart(1).getUTCMonth() + 1).padStart(2, "0")}`, status: "paid" });
+    await M.Payslip.create({ companyId: byName.get(n), runId: run._id, employeeId: firstStaff(n), period: run.period, gross: 300000, net: 240000 });
+  }
+  for (const n of everyone.filter((x) => !["Lagos Bright Schools", "Abuja Tech Hub", "Calabar Hotels"].includes(x) && x !== acme.name)) {
+    await M.Attendance.create({ companyId: byName.get(n), employeeId: firstStaff(n), date: new Date(now.getTime() - 864e5).toISOString().slice(0, 10), clockIn: ago(1, 8), method: "kiosk" });
+  }
+  for (const n of ["Delta Energy Services", "Kano Agro Processors", "Lagos Bright Schools", "Enugu Logistics", "Sunrise Clinics"]) await M.Review.create({ companyId: byName.get(n), employeeId: firstStaff(n), status: "draft" });
+  for (const n of ["Delta Energy Services", "Kano Agro Processors", "Enugu Logistics", "Ibadan Foods", "Port Harcourt Marine Services"]) await M.Application.create({ companyId: byName.get(n), name: "Applicant", email: `applicant@${n.split(" ")[0]!.toLowerCase()}.ng` });
+  for (const n of ["Delta Energy Services", "Kano Agro Processors", "Lagos Bright Schools", "Sunrise Clinics"]) await M.Course.create({ companyId: byName.get(n), title: "Fire safety", hours: 2 });
+  for (const n of ["Delta Energy Services", "Kano Agro Processors"]) await M.Logbook.create({ companyId: byName.get(n), employeeId: firstStaff(n), week: 1 });
+
+  /* Glomac team for the owner console */
+  await M.User.insertMany([
+    { email: "sales@theglomacgroup.com", name: "Sales desk", role: "glomac_admin", consoleRole: "sales", passwordHash: pw },
+    { email: "support@theglomacgroup.com", name: "Support desk", role: "glomac_admin", consoleRole: "support", passwordHash: pw },
+  ]);
+  await M.PlatformSettings.create({ key: "platform" });
+  void ownerOf;
   await M.Lead.create({ name: "Chioma Nwosu", email: "chioma@example.com", company: "Enugu Foods", size: "51–150", message: "We’d like a demo for 80 staff.", kind: "demo" });
 
   console.log("\nDone. Sample logins (password for all: Password123!)");
@@ -418,7 +573,9 @@ async function main() {
     { app: "HR app", email: "kemi@acme.ng", role: "Intern" },
     { app: "HR app", email: "auditor@acme.ng", role: "Auditor (read-only)" },
     { app: "HR app", email: "amaka@theglomacgroup.com", role: "Glomac HR (cooperative on)" },
-    { app: "Console", email: "admin@theglomacgroup.com", role: "Glomac platform team" },
+    { app: "Owner console", email: "admin@theglomacgroup.com", role: "Glomac platform team (full access)" },
+    { app: "Owner console", email: "sales@theglomacgroup.com", role: "Sales desk" },
+    { app: "Owner console", email: "support@theglomacgroup.com", role: "Support desk" },
   ]);
   console.log("Kiosk PIN for every Acme staff member: 1234");
   await disconnect();

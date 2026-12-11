@@ -67,7 +67,7 @@ Every password is `Password123!`. Every Acme kiosk PIN is `1234`. New owners fro
 | Team | `/messages`, `/rooms` (Meet, Zoom or Teams links), `/announcements` |
 | Cooperative (Glomac only) | `/coop`, `/coop/members` |
 | Self-service | `/me`, `/me/clock`, `/me/leave`, `/me/pay`, `/me/reviews`, `/me/training`, `/me/documents`, `/me/tasks`, `/me/profile`, `/me/logbook` |
-| Settings | `/settings/company` … `/settings/billing` (15 sections, plus email template previews) |
+| Settings | `/settings/company` … `/settings/billing` and `/settings/support` (16 sections, plus email template previews). **Glomac support** sends messages to the owner console's support inbox and shows the replies |
 | First-run setup | `/setup/1` to `/setup/6` (owners land here until setup is finished) |
 | Clock-in tablet | `/kiosk` (set up from Attendance → "Set up a kiosk on this device") |
 | Public links | `/accept/<token>` (offers and placements), `/supervisor/<token>` (school supervisors), `/invite/<token>` |
@@ -77,7 +77,7 @@ Every password is `Password123!`. Every Acme kiosk PIN is `1234`. New owners fro
 These parts are built but need an outside service before they work for real:
 
 - **Email and SMS.** Nothing is sent. Invitation, offer and sign-in links are shown on screen while developing and written to the server log (`[invite]`, `[email:…]`, `[sign-in code]`). The templates are in `apps/hr/lib/emails.ts`; connect a provider in `sendEmail()`.
-- **Payments.** Paystack isn't connected. "Change plan" creates a due invoice to pay by bank transfer, and Glomac marks it paid.
+- **Payments.** Paystack isn't connected. "Change plan" creates a due invoice (numbered `INV-YYYY-NNNN`) to pay by bank transfer, and Glomac marks it paid in the owner console.
 - **File uploads.** Documents, CVs and logos keep their names only, not the files.
 - **Integrations** (WhatsApp, Slack, accounting, bank, job boards) are "ask Glomac to connect" requests.
 - **Two-factor sign-in** is saved as a policy but the extra code step isn't enforced yet.

@@ -18,6 +18,10 @@
     "build:hr": "npm run build -w hr",
     "start:hr": "npm run start -w hr",
     "lint:hr": "npm run lint -w hr",
+    "dev:console": "npm run dev -w owner-console",
+    "build:console": "npm run build -w owner-console",
+    "start:console": "npm run start -w owner-console",
+    "lint:console": "npm run lint -w owner-console",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "seed": "npm run seed -w @workforce/db"
   }

@@ -35,6 +35,8 @@ const planSchema = new Schema({
   priceMonthly: { type: Number, default: 0 },
   priceYearly: { type: Number, default: 0 },
   features: { type: [String], default: [] },
+  // Storage included with the plan, in GB
+  storageGB: { type: Number, default: 10 },
   active: { type: Boolean, default: true },
 }, opts);
 export const Plan = mk("Plan", planSchema);
@@ -110,6 +112,18 @@ const companySchema = new Schema({
   savedReports: { type: [{ name: String, query: String, by: String, at: Date }], default: [] },
   // Shared clock-in tablets: a hash of each device's secret and where it is
   kiosks: { type: [{ tokenHash: String, location: String, by: String, at: Date }], default: [] },
+  /* Owner console */
+  // Paid extras switched on for this company (keys from PlatformSettings.addOns)
+  addOns: { type: [String], default: [] },
+  // Notes the Glomac team keeps about this client
+  consoleNotes: { type: [{ text: String, team: String, by: String, at: Date }], default: [] },
+  // Files stored for this workspace, in MB
+  storageMB: { type: Number, default: 0 },
+  // Support can pause the automatic read-only lock while a payment problem is sorted out
+  lockPausedUntil: { type: Date },
+  // When they became a client (sign-up date), and an agreed monthly price for Enterprise contracts
+  customerSince: { type: Date },
+  customPrice: { type: Number, default: 0 },
 }, opts);
 export const Company = mk("Company", companySchema);
 export type CompanyDoc = WithId<InferSchemaType<typeof companySchema>>;
@@ -132,6 +146,11 @@ const userSchema = new Schema({
   otpExpires: { type: Date },
   otpTries: { type: Number, default: 0 },
   lastLoginAt: { type: Date },
+  // Glomac staff (role glomac_admin): what they can do in the owner console
+  consoleRole: { type: String, enum: ["owner", "sales", "support"], default: "owner" },
+  // Wrong passwords in a row, and when the account may try again (owner console)
+  failedLogins: { type: Number, default: 0 },
+  lockedUntil: { type: Date },
 }, opts);
 export const User = mk("User", userSchema);
 export type UserDoc = WithId<InferSchemaType<typeof userSchema>>;
@@ -558,6 +577,16 @@ const invoiceSchema = new Schema({
   status: { type: String, enum: ["paid", "due", "overdue"], default: "due" },
   issuedAt: Date, dueAt: Date, paidAt: Date,
   method: String,
+  /* Owner console */
+  lines: { type: [{ description: String, detail: String, qty: Number, price: Number }], default: [] },
+  periodStart: Date, periodEnd: Date,
+  // Paystack's fee on the payment, in naira
+  fee: { type: Number, default: 0 },
+  reference: { type: String, default: "" },
+  failedAt: Date,
+  failReason: { type: String, default: "" },
+  remindersSent: { type: [Date], default: [] },
+  void: { type: Boolean, default: false },
 }, opts);
 export const Invoice = mk("Invoice", invoiceSchema);
 
@@ -566,9 +595,25 @@ const licenceSchema = new Schema({
   key: { type: String, required: true, unique: true },
   planKey: String, seats: Number,
   expiresAt: Date,
-  status: { type: String, enum: ["active", "expired", "revoked"], default: "active" },
+  status: { type: String, enum: ["active", "trial", "expired", "revoked"], default: "active" },
+  hosting: { type: String, enum: ["cloud", "self"], default: "cloud" },
+  servers: { type: Number, default: 0 },
+  issuedBy: { type: String, default: "" },
 }, opts);
 export const Licence = mk("Licence", licenceSchema);
+
+/** A self-hosted server reporting in with its licence key (every 24 hours). */
+const checkinSchema = new Schema({
+  licenceId: { type: ObjectId, ref: "Licence", index: true },
+  companyId: { type: ObjectId, ref: "Company", index: true },
+  server: { type: String, required: true },
+  version: { type: String, default: "" },
+  seatsUsed: { type: Number, default: 0 },
+  standby: { type: Boolean, default: false },
+  at: { type: Date, default: () => new Date() },
+}, opts);
+checkinSchema.index({ licenceId: 1, server: 1 }, { unique: true });
+export const LicenceCheckin = mk("LicenceCheckin", checkinSchema);
 
 const ticketSchema = new Schema({
   companyId: { type: ObjectId, ref: "Company", index: true },
@@ -576,9 +621,89 @@ const ticketSchema = new Schema({
   from: String,
   status: { type: String, enum: ["open", "waiting", "closed"], default: "open" },
   priority: { type: String, enum: ["low", "normal", "high"], default: "normal" },
-  messages: { type: [{ from: String, body: String, at: Date }], default: [] },
+  messages: { type: [{ from: String, body: String, at: Date, role: String, glomac: Boolean, internal: Boolean }], default: [] },
+  category: { type: String, enum: ["billing", "feature", "payroll", "howto", "other"], default: "other" },
+  // Who opened it, and their role at the client (e.g. "Owner")
+  fromRole: { type: String, default: "" },
+  fromEmail: { type: String, default: "" },
+  draft: { type: String, default: "" },
+  firstReplyAt: Date,
+  closedAt: Date,
 }, opts);
 export const SupportTicket = mk("SupportTicket", ticketSchema);
+
+/** Things that happened across the platform, for the console's activity feed. */
+const eventSchema = new Schema({
+  companyId: { type: ObjectId, ref: "Company", index: true },
+  kind: { type: String, enum: ["trial", "payment", "payment_failed", "plan", "people", "company", "invoice", "licence", "support", "settings"], default: "company" },
+  text: { type: String, required: true },
+  by: { type: String, default: "" },
+}, opts);
+export const PlatformEvent = mk("PlatformEvent", eventSchema);
+
+/** Each sign-in to the HR app, so the console can show real usage. */
+const signInSchema = new Schema({
+  companyId: { type: ObjectId, ref: "Company", index: true },
+  userId: { type: ObjectId, ref: "User" },
+  employeeId: { type: ObjectId, ref: "Employee" },
+  device: { type: String, enum: ["phone", "tablet", "desktop"], default: "desktop" },
+  at: { type: Date, default: () => new Date(), index: true },
+});
+export const SignInEvent = mk("SignInEvent", signInSchema);
+
+/** Glomac's own business details and platform rules. There is one of these. */
+const settingsSchema = new Schema({
+  key: { type: String, default: "platform", unique: true },
+  business: {
+    company: { type: String, default: "Glomac" },
+    product: { type: String, default: "Workforce Suite" },
+    salesEmail: { type: String, default: "sales@glomac.example" },
+    phone: { type: String, default: "+234 800 000 0000" },
+    rcNumber: { type: String, default: "" },
+    tin: { type: String, default: "" },
+    bankAccount: { type: String, default: "" },
+    address: { type: String, default: "Lagos" },
+  },
+  billing: {
+    vatPercent: { type: Number, default: 7.5 },
+    terms: { type: String, default: "Due on issue" },
+    readOnlyAfterDays: { type: Number, default: 30 },
+    suspendAfterDays: { type: Number, default: 60 },
+    reminderDays: { type: [Number], default: [3, 7, 14] },
+    autoReminders: { type: Boolean, default: true },
+    gateway: { type: String, default: "Paystack · not connected" },
+    cardFee: { type: String, default: "1.5% + ₦100, max ₦2,000" },
+  },
+  pricing: {
+    halfSeatTypes: { type: [String], default: ["intern", "nysc", "apprentice", "casual"] },
+    trialDays: { type: Number, default: 14 },
+    trialPlan: { type: String, default: "medium" },
+    yearlyMonths: { type: Number, default: 10 },
+    warnAtPercent: { type: Number, default: 90 },
+    graceDays: { type: Number, default: 15 },
+    nonProfitDiscount: { type: Number, default: 20 },
+  },
+  addOns: {
+    type: [{ key: String, name: String, price: Number, unit: String }],
+    default: [
+      { key: "learning", name: "Learning library", price: 15000, unit: "month" },
+      { key: "alerts", name: "WhatsApp and SMS alerts", price: 8000, unit: "month" },
+      { key: "storage", name: "Extra storage, per 50 GB", price: 5000, unit: "month" },
+      { key: "checks", name: "Background checks", price: 3500, unit: "each" },
+    ],
+  },
+  legal: {
+    type: [{ key: String, name: String, version: String, url: String }],
+    default: [
+      { key: "terms", name: "Terms of service", version: "2026-11", url: "/terms" },
+      { key: "privacy", name: "Privacy notice", version: "2026-11", url: "/privacy" },
+      { key: "dpa", name: "Data processing agreement", version: "2026-11", url: "/dpa" },
+    ],
+  },
+  statusPage: { type: String, default: "https://status.workforcesuite.app" },
+}, opts);
+export const PlatformSettings = mk("PlatformSettings", settingsSchema);
+export type PlatformSettingsDoc = WithId<InferSchemaType<typeof settingsSchema>>;
 
 const leadSchema = new Schema({
   name: String, email: String, phone: String, company: String, size: String, message: String,

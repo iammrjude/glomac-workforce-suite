@@ -6,7 +6,7 @@ import { Badge, Bar, Card, LinkBtn, Note, PageHead, Table } from "@/components/u
 import { naira } from "@/lib/data";
 import { HALF_SEAT, seatUsage } from "@/lib/metrics";
 import { requireRole } from "@/lib/session";
-import { dlong } from "@/lib/time";
+import { dlong, invoicePeriod } from "@/lib/time";
 
 export const instant = false;
 export const metadata: Metadata = { title: "Plan and billing" };
@@ -59,7 +59,7 @@ export default async function BillingPage() {
           cols={[{ label: "Invoice" }, { label: "Date", hide: "md" }, { label: "Item", hide: "md" }, { label: "Amount", num: true }, { label: "Status" }, { label: "" }]}
           rows={invoices.map((i) => {
             const st = <Badge tone={i.status === "paid" ? "green" : i.status === "overdue" ? "coral" : "gold"}>{i.status === "paid" ? "Paid" : i.status === "overdue" ? "Overdue" : "Due"}</Badge>;
-            const item = `${plans.find((p) => p.key === i.planKey)?.name ?? i.planKey} plan · ${i.period}`;
+            const item = `${plans.find((p) => p.key === i.planKey)?.name ?? i.planKey} plan · ${invoicePeriod(i.period)}`;
             return { key: i.number, href: `/settings/billing/invoices/${i.number}`, cells: [<span key="n" className="inline-flex items-center gap-2 font-semibold"><FileText size={15} className="text-muted" aria-hidden />{i.number}</span>, i.issuedAt ? dlong(i.issuedAt) : "", item, naira((i.amount ?? 0) + (i.vat ?? 0)), st, null], phone: { title: i.number, sub: `${item} · ${naira((i.amount ?? 0) + (i.vat ?? 0))}`, right: st } };
           })}
         />

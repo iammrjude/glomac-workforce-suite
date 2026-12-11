@@ -3,8 +3,10 @@ import { getSession } from "@/lib/session";
 import { connect } from "@workforce/db";
 
 const csv = (v: unknown) => {
-  const s = v == null ? "" : v instanceof Date ? v.toISOString().slice(0, 10) : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  let s = v == null ? "" : v instanceof Date ? v.toISOString().slice(0, 10) : String(v);
+  // Stop spreadsheet formulas sneaking in through names or notes (=, +, -, @ at the start), but keep negative numbers
+  if (typeof v === "string" && /^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`;
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
 /** Download everyone as a spreadsheet (CSV opens in Excel). HR, owner and auditor only. */

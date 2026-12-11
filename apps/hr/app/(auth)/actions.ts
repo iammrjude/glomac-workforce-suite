@@ -1,9 +1,9 @@
 "use server";
 
 import { createHash, randomInt } from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { audit, Company, connect, Employee, User } from "@workforce/db";
+import { audit, Company, connect, deviceFrom, Employee, SignInEvent, User } from "@workforce/db";
 import { hashPassword, randomToken, verifyPassword } from "@workforce/db/auth";
 import { homeFor, startSession } from "@/lib/session";
 import { EMAIL_RE, str } from "@/lib/actions";
@@ -34,6 +34,8 @@ async function finishSignIn(userId: string, remember: boolean) {
   const hours = remember ? 24 * 30 : company?.security?.sessionHours ?? 12;
   await startSession({ uid: String(user._id), role: user.role, cid: String(user.companyId), eid: user.employeeId ? String(user.employeeId) : undefined, name: user.name }, hours);
   await audit(user.companyId, user.name, "Signed in");
+  // For the owner console's usage figures: who signs in, and from what kind of device
+  await SignInEvent.create({ companyId: user.companyId, userId: user._id, employeeId: user.employeeId, device: deviceFrom((await headers()).get("user-agent")), at: new Date() }).catch(() => undefined);
   if (user.role === "owner" && company && !company.setupDone) return `/setup/${Math.min(6, Math.max(1, company.setupStep || 1))}`;
   return homeFor(user.role);
 }
@@ -148,7 +150,7 @@ export async function acceptInvite(token: string, _: AuthState, fd: FormData): P
   const problem = await passwordProblem(pw);
   if (problem) return { error: problem, values };
   await connect();
-  const user = await User.findOne({ inviteToken: token, status: "invited" });
+  const user = await User.findOne({ inviteToken: token, status: "invited", role: { $ne: "glomac_admin" }, companyId: { $ne: null } });
   if (!user) return { error: "This invitation has already been used or has expired.", values };
   if (user.inviteExpires && user.inviteExpires < new Date()) return { error: "This invitation has expired. Ask HR to send a new one.", values };
   user.name = name;

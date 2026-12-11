@@ -6,7 +6,7 @@ Workforce Suite is general, white-label software that any business can use. Each
 
 It covers every kind of worker: full-time, contract, part-time, casual, interns (SIWES), NYSC members and consultants. Its intern tools (cohorts, mentors, weekly logbooks, sign-off by university supervisors, stipends and completion certificates) can directly support internship programmes such as Glomac's own.
 
-> **Status:** In development. The website and the HR app are built and run on the stack below. The owner console is next. Email, SMS, payments and file storage are not connected yet (see [Build status](#build-status)).
+> **Status:** In development. The website, the HR app and the owner console are built and run on the stack below. Email, SMS, payments and file storage are not connected yet (see [Build status](#build-status)).
 
 ---
 
@@ -101,13 +101,14 @@ The HR web app, tablet and phone versions are one responsive web app (`apps/hr`)
 | Marketing website, careers and verification pages | `apps/website` | Built. See [SETUP-WEBSITE.md](SETUP-WEBSITE.md) |
 | HR web app (desktop, tablet and phone layouts) | `apps/hr` | Built. See [SETUP-HR.md](SETUP-HR.md) |
 | Clock-in kiosk | `apps/hr` (`/kiosk`) | Built, online only |
-| Glomac owner console | `apps/owner-console` | Not started |
+| Glomac owner console | `apps/owner-console` | Built. See [SETUP-CONSOLE.md](SETUP-CONSOLE.md) |
 | Native phone app (Play Store) | — | Not started. Phones use the responsive web app for now |
 
 Designed but **not working yet**, because each needs an outside service:
 
 - **Email, SMS and WhatsApp:** nothing is sent yet. Links are shown on screen and written to the server log while developing.
-- **Payments:** Paystack is not connected. Plan changes create an invoice to pay by bank transfer.
+- **Payments:** Paystack is not connected. Plan changes create an invoice to pay by bank transfer, and Glomac marks it paid in the owner console.
+- **Daily billing run** (overdue invoices, reminders, read-only lock, licence expiry): built, but only runs once `CRON_SECRET` is set and a scheduler calls it.
 - **File storage:** CVs, letters, documents and logos keep their file names only.
 - **USSD menu, offline mode and location clock-in:** not built.
 - **Two-factor sign-in:** saved as a company setting but not enforced at sign-in yet.
@@ -126,13 +127,15 @@ Designed but **not working yet**, because each needs an outside service:
 npm install                                   # once, from the repo root
 cp .env.example apps/website/.env.local       # then fill in the values
 cp .env.example apps/hr/.env.local
+cp .env.example apps/owner-console/.env.local
 cp .env.example packages/db/.env.local
 npm run seed                                  # sample data (never on the live database)
 npm run dev:website                           # http://localhost:3002
 npm run dev:hr                                # http://localhost:3000
+npm run dev:console                           # http://localhost:3001
 ```
 
-Never commit `.env.local` files; `.gitignore` keeps them out. Full steps, demo sign-ins and checks are in [SETUP-WEBSITE.md](SETUP-WEBSITE.md) and [SETUP-HR.md](SETUP-HR.md).
+Never commit `.env.local` files; `.gitignore` keeps them out. Full steps, demo sign-ins and checks are in [SETUP-WEBSITE.md](SETUP-WEBSITE.md), [SETUP-HR.md](SETUP-HR.md) and [SETUP-CONSOLE.md](SETUP-CONSOLE.md).
 
 ## Design files
 
@@ -175,7 +178,7 @@ The default Workforce Suite brand is below. Each client replaces the logo, name 
 | Coral | `#C2502F` | Alerts and errors only |
 | Background | `#F4F6F8` | Page background |
 
-**Glomac-branded screens** (owner console, cooperative) use forest green `#0F3B33` with gold `#F2C14E`.
+**Glomac-branded screens** use gold `#F2C14E` accents: the owner console on the navy side menu shown in its design, the cooperative on forest green `#0F3B33`.
 
 **Typography:** Manrope for headings, Inter for body text.
 
@@ -231,18 +234,18 @@ The design follows Nigerian rules. Each rate must be checked against current law
 glomac-workforce-suite/
 ├── apps/
 │   ├── website/        # Marketing site + each client's careers and verify pages (port 3002)
-│   └── hr/             # HR app for desktop, tablet and phone, plus the clock-in kiosk (port 3000)
+│   ├── hr/             # HR app for desktop, tablet and phone, plus the clock-in kiosk (port 3000)
+│   └── owner-console/  # Glomac's private console: clients, invoices, plans, licences, usage, support (port 3001)
 ├── packages/
 │   ├── db/             # MongoDB models, payroll rules (PAYE, pension, NHF), sign-in helpers, seed data
 │   └── ui/             # Shared colours, fonts and components
 ├── .env.example        # Settings to copy into each .env.local
 ├── SETUP-WEBSITE.md    # How to run and check the website
 ├── SETUP-HR.md         # How to run and check the HR app
+├── SETUP-CONSOLE.md    # How to run and check the owner console
 ├── LICENSE
 └── README.md
 ```
-
-The Glomac owner console will be added as `apps/owner-console` (port 3001).
 
 ## Still needed before launch
 
@@ -255,8 +258,8 @@ The Glomac owner console will be added as `apps/owner-console` (port 3001).
 - [ ] Confirm the default SIWES/ITF form names (for example "ITF Form 8", "SCAF") with someone who runs SIWES placements
 - [ ] Trademark and CAC name check for "Workforce Suite" (a US company sells a product called "WorkForce Suite"; always using "Workforce Suite by Glomac" helps tell them apart)
 - [ ] Hosting (for example Vercel) and the production MongoDB Atlas cluster
-- [ ] Glomac owner console
 - [ ] Email and SMS provider, Paystack account, and file storage for uploads
+- [ ] A `CRON_SECRET` and a daily schedule for the owner console's billing run
 
 ## Licence
 

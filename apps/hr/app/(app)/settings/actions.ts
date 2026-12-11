@@ -1,6 +1,6 @@
 "use server";
 
-import { CertTemplate, ChecklistTemplate, Company, createInvite, Employee, Invoice, MODULES, Plan, ROLES, STAFF_TYPES, User, type Role } from "@workforce/db";
+import { CertTemplate, ChecklistTemplate, Company, createInvite, Employee, Invoice, MODULES, nextInvoiceNumber, Plan, platformEvent, platformSettings, ROLES, STAFF_TYPES, User, type Role } from "@workforce/db";
 import { bool, done, EMAIL_RE, fail, log, mutCtx, num, str, strs } from "@/lib/actions";
 import { idOrNull } from "@/lib/data";
 
@@ -233,10 +233,18 @@ export async function requestPlan(fd: FormData) {
   if (!plan) fail("/settings/billing", "Choose a plan.");
   const yearly = str(fd, "period") === "yearly";
   const amount = yearly ? plan.priceYearly : plan.priceMonthly;
-  const count = await Invoice.countDocuments({});
-  let number = `GLM-INV-${String(count + 1).padStart(5, "0")}`;
-  for (let n = count + 2; await Invoice.exists({ number }); n++) number = `GLM-INV-${String(n).padStart(5, "0")}`;
-  await Invoice.create({ companyId: ctx.company._id, number, period: yearly ? "yearly" : "monthly", planKey: plan.key, amount, vat: Math.round(amount * 0.075), status: "due", issuedAt: new Date(), dueAt: new Date(Date.now() + 7 * 864e5), method: str(fd, "method") || "transfer" });
+  const settings = await platformSettings();
+  const vatPct = settings.billing?.vatPercent ?? 7.5;
+  const number = await nextInvoiceNumber();
+  const now = new Date();
+  const end = new Date(now); if (yearly) end.setUTCFullYear(end.getUTCFullYear() + 1); else end.setUTCMonth(end.getUTCMonth() + 1);
+  end.setUTCDate(end.getUTCDate() - 1);
+  await Invoice.create({
+    companyId: ctx.company._id, number, period: `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`, planKey: plan.key, amount, vat: Math.round((amount * vatPct) / 100), status: "due",
+    issuedAt: now, dueAt: new Date(now.getTime() + 7 * 864e5), method: str(fd, "method") || "transfer", periodStart: now, periodEnd: end,
+    lines: [{ description: `${plan.name} plan`, detail: yearly ? "12 months, billed yearly" : `${plan.minPeople}–${plan.maxPeople} people`, qty: 1, price: amount }],
+  });
+  await platformEvent("plan", `${ctx.company.name} asked to move to the ${plan.name} plan (${yearly ? "yearly" : "monthly"}), invoice ${number}`, ctx.company._id, ctx.user.name);
   await log(ctx, "Requested plan change", `${plan.name} · ${yearly ? "yearly" : "monthly"} · ${number}`);
   done(`/settings/billing/done?inv=${number}`, `Request sent for the ${plan.name} plan.`);
 }
