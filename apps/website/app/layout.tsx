@@ -1,3 +1,4 @@
+// apps/website/app/layout.tsx
 import type { Metadata, Viewport } from "next";
 import { Inter, Manrope } from "next/font/google";
 import "./globals.css";
@@ -16,7 +17,7 @@ export const viewport: Viewport = { themeColor: "#14213d", width: "device-width"
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${inter.variable} ${manrope.variable} h-full antialiased`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${inter.variable} ${manrope.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col bg-white text-ink">{children}</body>
     </html>
   );
