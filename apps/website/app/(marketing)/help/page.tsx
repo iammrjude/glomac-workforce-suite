@@ -1,3 +1,4 @@
+// apps/website/app/(marketing)/help/page.tsx
 import type { Metadata } from "next";
 import { BookOpen, CalendarDays, CreditCard, GraduationCap, ShieldCheck, Wallet, type LucideIcon } from "lucide-react";
 import { ButtonLink, PageHero, Wrap } from "@/components/ui";
@@ -14,7 +15,7 @@ const TOPICS: Topic[] = [
     ["How do staff sign in?", "With a work email and password, a phone number and one-time code, Google or Microsoft sign-in, or a shared kiosk."],
   ] },
   { id: "leave", title: "Leave", Icon: CalendarDays, faqs: [
-    ["How do leave approvals work?", "Requests follow your approval chain — usually line manager then HR. Everyone is notified in the app, by email or WhatsApp."],
+    ["How do leave approvals work?", "Requests follow your approval chain — usually line manager then HR. Everyone is notified in the app and by email."],
     ["Where do I set public holidays?", "Settings → Leave policies. Add movable holidays when the government announces them."],
   ] },
   { id: "payroll", title: "Payroll", Icon: Wallet, faqs: [

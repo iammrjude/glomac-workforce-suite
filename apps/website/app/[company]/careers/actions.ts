@@ -1,7 +1,9 @@
+// apps/website/app/[company]/careers/actions.ts
 "use server";
 
 import { redirect } from "next/navigation";
 import { Application } from "@workforce/db";
+import { brandOf, queueEmail } from "@workforce/email";
 import { EMAIL_RE, db, str } from "@/lib/db";
 import { getCompany, getOpenJob } from "@/lib/company";
 
@@ -53,6 +55,8 @@ export async function apply(slug: string, jobId: string, internship: boolean, _p
       departmentWanted: values.department, letterUploaded: Boolean(letter), supervisor: { name: values.supervisorName, email: values.supervisorEmail },
     } : {}),
   });
+  // W18 / W20: "we've received your application", in the company's name
+  await queueEmail({ to: email, kind: "application", brand: brandOf(company), companyId: company._id, dedupeKey: `application:${reference}`, data: { first: values.name!.split(" ")[0], role: job.title, internship: internship ? "1" : "" } }, { now: true });
   const q = new URLSearchParams({ ref: reference, role: job.title, kind: internship ? "internship" : "job" });
   redirect(`/${company.slug}/careers/applied?${q}`);
 }

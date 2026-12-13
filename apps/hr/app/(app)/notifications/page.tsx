@@ -1,3 +1,4 @@
+// apps/hr/app/(app)/notifications/page.tsx
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Bell, CheckCheck, X } from "lucide-react";
@@ -39,9 +40,8 @@ export default async function NotificationsPage() {
         <Card title="How we reach you">
           <ul className="list text-[14px]">
             <li className="justify-between"><span>In the app</span><span className="text-muted">Always on</span></li>
-            <li className="justify-between"><span>Email</span><span className="text-muted">When email is connected</span></li>
-            <li className="justify-between"><span>WhatsApp</span><span className="text-muted">Coming soon</span></li>
-            <li className="justify-between"><span>SMS (payslips only)</span><span className="text-muted">Coming soon</span></li>
+            <li className="justify-between"><span>Email</span><span className="text-muted">On: invitations, payslips, leave, sign-in codes</span></li>
+            <li className="justify-between"><span>WhatsApp and SMS</span><span className="text-muted">Planned</span></li>
           </ul>
         </Card>
       </div>

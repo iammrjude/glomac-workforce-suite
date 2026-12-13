@@ -1,3 +1,4 @@
+<!-- SETUP-CONSOLE.md -->
 # Workforce Suite owner console: setup
 
 The owner console (`apps/owner-console`) is Glomac's private app for running Workforce Suite: client companies, invoices and payments, plans and pricing, licence keys, usage, the support inbox and Glomac's own settings. It runs on port 3001 and uses the same database (`packages/db`) and styles (`packages/ui`) as the HR app and the website.
@@ -45,7 +46,7 @@ Every password is `Password123!`. Five wrong passwords in a row lock an account 
 | <sales@theglomacgroup.com> | Sales | Overview, client companies (and editing them), invoices, usage |
 | <support@theglomacgroup.com> | Support | Client companies (read-only), usage, support inbox |
 
-New team members are invited from **Owner settings → Glomac team access**. No email is sent yet: the console shows an invitation link to copy and send. It works for 7 days.
+New team members are invited from **Owner settings → Glomac team access**. They get an email with the invitation link, which the console also shows in case you need to send it yourself. It works for 7 days.
 
 ## What's in it
 
@@ -85,10 +86,11 @@ CSV downloads: `/api/export/companies`, `/api/export/vat` and `/api/export/usage
    | `NEXT_PUBLIC_CONSOLE_URL` | The console's own address, e.g. `https://glomac-workforce-console.vercel.app` (invitation links use it) |
    | `NEXT_PUBLIC_HR_URL` | The HR app's address |
    | `NEXT_PUBLIC_WEBSITE_URL` | The website's address |
-   | `CRON_SECRET` | 16+ random characters. Leave it out to keep the daily billing run off |
+   | `CRON_SECRET` | 16+ random characters. Leave it out to keep the daily run and the email worker off |
+   | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`, `EMAIL_REPLY_TO`, `EMAIL_DAILY_LIMIT` | Email settings: see [SETUP-EMAIL.md](SETUP-EMAIL.md). Use the same values in all three apps |
 
    No trailing slash on the addresses. `NEXT_PUBLIC_…` values are built in, so redeploy after changing them.
-4. Deploy. `vercel.json` adds the daily billing run (05:00 UTC); it does nothing until `CRON_SECRET` is set.
+4. Deploy. `vercel.json` adds the daily run (05:00 UTC) and the email worker (every 15 minutes); they do nothing until `CRON_SECRET` is set.
 5. **Create the first console owner.** Don't seed the live database. Instead, from your computer, point `packages/db/.env.local` at the live database for a moment (`MONGODB_URI` and `NEXT_PUBLIC_CONSOLE_URL`), then run:
 
    ```bash
@@ -98,16 +100,26 @@ CSV downloads: `/api/export/companies`, `/api/export/vat` and `/api/export/usage
    It prints an invitation link: open it and set your password. Put `packages/db/.env.local` back to your local database afterwards. The script refuses to run once the console has an active owner; invite everyone else from **Owner settings → Glomac team access**.
 6. Sign in, then fill in **Owner settings → Business details** (RC number, TIN, bank account) before sending invoices.
 
-If you already seeded the live database by mistake, sign in as <admin@theglomacgroup.com> and change every demo password straight away, or remove the demo data.
+If you already seeded the live database by mistake, sign in as `admin@theglomacgroup.com` and change every demo password straight away, or remove the demo data.
 
-## Daily billing run
+## Daily run and email worker
 
-`GET /api/cron/billing` does the daily billing work: it marks invoices overdue, records reminders on the reminder days, makes a workspace read-only (and later suspends it) when invoices stay unpaid, makes a workspace read-only when its trial ends unpaid, and expires licence keys. Running it twice in a day does no harm.
+`GET /api/cron/billing` does the daily work, in this order:
+
+1. **Monthly and yearly invoices.** Each active or read-only company on a paid plan gets an invoice when its next invoice date arrives: the plan price (or agreed Enterprise price; yearly is that × the "yearly months" setting) plus monthly add-ons, plus VAT, due in 7 days. Free, trial, suspended and Glomac's own workspace are skipped. A company's first run carries on from the end of its last invoice, so nothing is billed twice, and a database rule stops two invoices for the same period. Paying a plan-change invoice from the HR app switches the company to that plan and sets its next invoice date.
+2. **Overdue invoices and reminders** (on the reminder days, 3, 7 and 14 by default), then read-only and suspended workspaces, trials that ended unpaid, and expired licence keys. The owner is emailed about each change.
+3. **Notices:** trial ending in 3 days, licence ending in 30 and 7 days.
+4. **Scheduled reports** from the HR app's report builder.
+
+Running it twice in a day does no harm.
+
+`GET /api/cron/emails` is the email worker. It sends queued emails (payslips, reminders, notices, reports) and tries failed ones again. On Vercel it runs every 15 minutes through the `schedules` entry in `vercel.json` (Vercel Schedules, beta; on the free plan a run can start up to 15 minutes late). If that ever stops working, call the same address from [cron-job.org](https://cron-job.org) every 15 minutes with the header `Authorization: Bearer <CRON_SECRET>`. The **Emails** page lists every email and has "Send waiting emails now".
 
 It only runs with the header `Authorization: Bearer <CRON_SECRET>`, and is switched off until `CRON_SECRET` (16+ characters) is set in the console's environment. On Vercel, `apps/owner-console/vercel.json` calls it every day at 05:00 UTC (06:00 in Lagos) and Vercel sends the header for you. Elsewhere, call it from any scheduler:
 
 ```bash
 curl -H "Authorization: Bearer $CRON_SECRET" https://<console address>/api/cron/billing
+curl -H "Authorization: Bearer $CRON_SECRET" https://<console address>/api/cron/emails
 ```
 
 Support can pause the automatic lock for a client for 7 days from the support inbox while a payment problem is sorted out.
@@ -126,6 +138,6 @@ The answer says whether the key is still good (`ok`), its seat limit, whether th
 
 ## Not connected yet
 
-- **Email.** Payment reminders and invitations aren't emailed. Reminders are recorded on the invoice and written to the server log (`[email:reminder]`); invitation links are shown to copy.
 - **Payments.** Paystack isn't connected. Invoices are paid by bank transfer and marked paid here (card, transfer and USSD payments can be recorded by hand, with the Paystack fee worked out). Owner settings shows "Paystack · not connected".
-- **Billing run.** Nothing runs on a schedule until `CRON_SECRET` is set and a scheduler calls the route.
+- **Schedules.** Nothing runs on a schedule until `CRON_SECRET` is set.
+- **Email** only goes out once the SMTP settings are set (see [SETUP-EMAIL.md](SETUP-EMAIL.md)); until then it's written to the server log and listed as "Logged only" on the Emails page.

@@ -1,8 +1,11 @@
+// apps/hr/app/(public)/actions.ts
 "use server";
 
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { Application, Company, connect, Employee, Logbook, nextStaffNo, notify, audit } from "@workforce/db";
+import { lagosDate } from "@workforce/email";
+import { companyEmail, hrLink } from "@/lib/emails";
 
 const s = (fd: FormData, k: string) => { const v = fd.get(k); return typeof v === "string" ? v.trim() : ""; };
 function go(path: string, key: "ok" | "err", msg: string): never {
@@ -40,6 +43,14 @@ export async function answerPlacement(fd: FormData) {
   a.acceptance.acceptedAt = new Date(); a.acceptance.employeeId = e._id; a.stage = "accepted"; if (phone) a.phone = phone;
   await a.save();
   if (a.acceptance.mentorId) await notify(a.companyId, a.acceptance.mentorId, `${a.name} accepted the placement. You’re their mentor.`, `/people/${e._id}`);
+  // Ask the school supervisor to confirm the placement (design P7)
+  if (company && a.supervisor?.email && a.supervisorToken) {
+    await companyEmail(company, a.supervisor.email, "placement", {
+      supervisor: a.supervisor.name ?? "", student: a.name, matric: a.matricNo ?? "",
+      dates: `${a.acceptance.start ? lagosDate(a.acceptance.start, true) : ""} to ${a.acceptance.end ? lagosDate(a.acceptance.end, true) : ""}`,
+      link: hrLink(`/supervisor/${a.supervisorToken}`),
+    }, { now: true, dedupeKey: `placement:${a._id}` });
+  }
   await audit(a.companyId, a.name, "Accepted internship placement", `${a.name} · ${await ip()}`);
   go(back, "ok", "Placement accepted. HR will send your sign-in link before your first day.");
 }

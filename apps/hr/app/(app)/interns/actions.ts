@@ -1,9 +1,12 @@
+// apps/hr/app/(app)/interns/actions.ts
 "use server";
 
 import { Application, Cohort, Employee, INTERN_STAGES, issueCertificate, Logbook, nextStaffNo, notify, User } from "@workforce/db";
 import { randomToken } from "@workforce/db/auth";
 import { date, done, fail, log, mutCtx, num, str, strs } from "@/lib/actions";
 import { idOrNull, staffPrefix, weekOf } from "@/lib/data";
+import { lagosDate, naira, urls } from "@workforce/email";
+import { companyEmail, firstName, hrLink } from "@/lib/emails";
 
 const back = (fd: FormData, f: string) => (str(fd, "back").startsWith("/") ? str(fd, "back") : f);
 const HR = ["owner", "hr"] as const;
@@ -70,7 +73,9 @@ export async function mentorSign(fd: FormData) {
   book.mentorComment = str(fd, "comment").slice(0, 1000);
   await book.save();
   await notify(ctx.company._id, book.employeeId, `Your mentor signed logbook week ${book.week}.`, `/me/logbook?week=${book.week}`);
-  if (intern?.supervisor?.email) console.info(`[school] ${intern.supervisor.email}: ${process.env.NEXT_PUBLIC_HR_URL ?? ""}/supervisor/${intern.supervisor.token}`);
+  if (intern?.supervisor?.email && intern.supervisor.token) {
+    await companyEmail(ctx.company, intern.supervisor.email, "school_update", { supervisor: intern.supervisor.name ?? "", student: intern.name, what: `Logbook week ${book.week} is ready to sign`, detail: `their mentor has signed logbook week ${book.week}, and it is ready for your signature`, link: hrLink(`/supervisor/${intern.supervisor.token}`) }, { dedupeKey: `school:logbook:${book._id}` });
+  }
   await log(ctx, "Signed logbook week", `${intern?.name} · week ${book.week}`);
   done(here, `Week ${book.week} signed. It now goes to the school supervisor.`);
 }
@@ -112,10 +117,14 @@ export async function sendAcceptance(fd: FormData) {
   if (!a.supervisorToken) a.supervisorToken = randomToken();
   if (a.stage === "applied" || a.stage === "screening" || a.stage === "chat") a.stage = "shortlisted";
   await a.save();
-  const link = `${process.env.NEXT_PUBLIC_HR_URL ?? "http://localhost:3000"}/accept/${token}`;
-  console.info(`[acceptance] ${a.email}: ${link}`);
+  const link = hrLink(`/accept/${token}`);
+  const stipend = num(fd, "stipend");
+  const r = await companyEmail(ctx.company, a.email, "acceptance", {
+    first: firstName(a.name), department: str(fd, "department") || "your department", dates: `${lagosDate(start, true)} to ${lagosDate(end, true)}`,
+    stipend: stipend > 0 ? naira(stipend) : "", by: lagosDate(Date.now() + 7 * 864e5, true), ref: String((a.acceptance as { letterRef?: string } | undefined)?.letterRef ?? ""), link,
+  }, { now: true });
   await log(ctx, "Sent acceptance letter", a.name);
-  done(`/interns/applications/${id}/letter`, `Acceptance letter ready. Send ${a.name.split(" ")[0]} the link shown on this page.`);
+  done(`/interns/applications/${id}/letter`, r.sent ? `Acceptance letter emailed to ${firstName(a.name)}. The link is also on this page.` : `Acceptance letter ready. Send ${firstName(a.name)} the link shown on this page.`);
 }
 
 /** I-K: plan rotations for an intern (department, mentor, weeks). */
@@ -186,7 +195,9 @@ export async function signForm(fd: FormData) {
   e.forms[i]!.companySignedAt = new Date();
   e.forms[i]!.companySignedBy = ctx.user.name;
   await e.save();
-  if (e.supervisor?.email) console.info(`[school] ${e.supervisor.email}: ${process.env.NEXT_PUBLIC_HR_URL ?? ""}/supervisor/${e.supervisor.token}`);
+  if (e.supervisor?.email && e.supervisor.token) {
+    await companyEmail(ctx.company, e.supervisor.email, "school_update", { supervisor: e.supervisor.name ?? "", student: e.name, what: `${e.forms[i]!.name} is signed`, detail: `${ctx.company.name} has signed the ${e.forms[i]!.name}`, link: hrLink(`/supervisor/${e.supervisor.token}`) }, { dedupeKey: `school:form:${e._id}:${i}:${e.forms[i]!.companySignedAt?.getTime()}` });
+  }
   done(`/interns/${id}/forms`, `${e.forms[i]!.name} signed for ${ctx.company.name}.`);
 }
 
@@ -222,7 +233,12 @@ export async function completeProgramme(fd: FormData) {
   for (const x of e.exitChecklist) x.done = true;
   await e.save();
   await User.updateOne({ employeeId: e._id, role: "intern" }, { $set: { status: "disabled" } });
-  if (e.supervisor?.email) console.info(`[certificate] ${e.supervisor.email}: certificate ${cert.number}`);
+  // The intern gets their certificate (design P8); the school supervisor is told it has been issued.
+  const verify = `${urls.website()}/verify?no=${encodeURIComponent(cert.number)}`;
+  await companyEmail(ctx.company, e.email, "completion", { first: firstName(e.name), dates: span, number: cert.number, link: verify }, { now: true, dedupeKey: `completion:${cert._id}` });
+  if (e.supervisor?.email && e.supervisor.token) {
+    await companyEmail(ctx.company, e.supervisor.email, "school_update", { supervisor: e.supervisor.name ?? "", student: e.name, what: "Programme complete", detail: `${e.name} has completed the programme, and certificate ${cert.number} has been issued`, link: hrLink(`/supervisor/${e.supervisor.token}`) }, { dedupeKey: `school:complete:${cert._id}` });
+  }
   await log(ctx, "Completed programme", `${e.name} · ${cert.number}`);
   done(`/interns/${id}/complete`, `Programme complete. Certificate ${cert.number} issued.`);
 }

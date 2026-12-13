@@ -1,3 +1,4 @@
+<!-- SETUP-WEBSITE.md -->
 # Workforce Suite website: setup
 
 The public website (`apps/website`) built with Next.js 16, React 19, Tailwind CSS 4 and MongoDB (Mongoose).
@@ -55,7 +56,7 @@ npm run build:website
 
 ## Still to connect
 
-- **Email**: sign-up confirmation, demo invites and application receipts are not emailed yet. On test sites the sign-up link is shown on the "Check your email" page and printed in the server log.
+- **Email**: sign-up confirmation (with Resend, at most 3 an hour), demo calendar invites and "application received" emails go out once the SMTP settings are set ([SETUP-EMAIL.md](SETUP-EMAIL.md)). Without them, test sites show the sign-up link on the "Check your email" page and print emails in the server log. Set `DEMO_MEETING_URL` to your Google Meet or Zoom link to put it in demo invites.
 - **File uploads**: CVs and placement letters are checked (type and 5 MB limit) but not stored yet. Only the file name is saved.
 - **Social media links** in the footer and contact page point to `#` until the real Glomac accounts are added.
 - **Company details** (RC number, address) are placeholders marked `[TO BE ADDED]`.

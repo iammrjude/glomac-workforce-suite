@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@workforce/db": "*",
+    "@workforce/email": "*",
     "@workforce/ui": "*",
     "lucide-react": "^1.89.0",
     "next": "16.5.1",

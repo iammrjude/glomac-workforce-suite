@@ -1,3 +1,4 @@
+// apps/hr/app/(app)/interns/applications/[id]/letter/page.tsx
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Pencil } from "lucide-react";
@@ -26,7 +27,7 @@ export default async function AcceptanceLetterPage({ params }: PageProps<"/inter
   return (
     <>
       <div className="no-print"><PageHead title="Acceptance letter" sub={`${a.name}${acc.letterRef ? ` · ${acc.letterRef}` : ""}`} crumbs={[{ label: "Internship applications", href: "/interns/applications" }, { label: a.name, href: `/interns/applications/${id}` }, { label: "Letter" }]} actions={<><LinkBtn href={`/interns/applications/${id}/accept`} icon={Pencil}>Edit</LinkBtn><PrintButton>Download PDF</PrintButton><CopyButton small={false} text={link}>Copy student’s link</CopyButton></>} /></div>
-      <div className="no-print flex flex-wrap items-center gap-2 text-[13px]">{acc.acceptedAt ? <Badge tone="teal">Accepted {dlong(acc.acceptedAt)}</Badge> : acc.declinedAt ? <Badge tone="coral">Declined</Badge> : <Badge tone="gold">Waiting for the student</Badge>}<span className="text-muted">Send the student this link (email is not connected yet): <code className="break-all">{link}</code></span></div>
+      <div className="no-print flex flex-wrap items-center gap-2 text-[13px]">{acc.acceptedAt ? <Badge tone="teal">Accepted {dlong(acc.acceptedAt)}</Badge> : acc.declinedAt ? <Badge tone="coral">Declined</Badge> : <Badge tone="gold">Waiting for the student</Badge>}<span className="text-muted">We’ve emailed the student this link. If they can’t find it, send it again: <code className="break-all">{link}</code></span></div>
       <article className="card mx-auto w-full max-w-205 p-6! text-[14.5px] leading-relaxed sm:p-10!">
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-5">
           <div className="flex items-center gap-3"><span className="grid size-11 place-items-center rounded-[11px] font-display text-[15px] font-extrabold" style={{ background: ctx.company.colors?.highlight ?? "#E9B949", color: ctx.company.colors?.primary ?? "#14213D" }}>{ctx.company.initials}</span><div><b className="block font-display text-[17px] text-navy">{ctx.company.name}</b><span className="text-[12.5px] text-muted">{[ctx.company.address, ctx.company.email].filter(Boolean).join(" · ")}</span></div></div>

@@ -1,3 +1,4 @@
+// apps/hr/app/(app)/interns/[id]/forms/page.tsx
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
@@ -40,7 +41,7 @@ export default async function FormsPage({ params }: PageProps<"/interns/[id]/for
           </ul>
         ) : <p className="text-[14px] text-muted">No forms listed for this intern.</p>}
       </Card>
-      {link ? <p className="text-[13px] text-muted">Email isn’t connected yet, so send {e.supervisor?.name ?? "the supervisor"} this link yourself: <code className="break-all">{link}</code></p> : null}
+      {link ? <p className="text-[13px] text-muted">{e.supervisor?.name ?? "The supervisor"} is emailed when a form is signed. Their link, if they need it again: <code className="break-all">{link}</code></p> : null}
     </>
   );
 }

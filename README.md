@@ -1,3 +1,4 @@
+<!-- README.md -->
 # Workforce Suite by Glomac
 
 **A workforce management application covering recruitment, applicant tracking, employee records, intern management, training, performance reviews, manager assignments, project assignments, certificates and workforce analytics.**
@@ -27,6 +28,10 @@ It covers every kind of worker: full-time, contract, part-time, casual, interns 
   - [Plans and pricing model](#plans-and-pricing-model)
   - [Glomac cooperative](#glomac-cooperative)
   - [Nigerian compliance](#nigerian-compliance)
+  - [Email](#email)
+  - [Planned: SMS and WhatsApp](#planned-sms-and-whatsapp)
+    - [Where SMS was going to be used](#where-sms-was-going-to-be-used)
+    - [How to add SMS later](#how-to-add-sms-later)
   - [Repository layout](#repository-layout)
   - [Still needed before launch](#still-needed-before-launch)
   - [Licence](#licence)
@@ -106,12 +111,11 @@ The HR web app, tablet and phone versions are one responsive web app (`apps/hr`)
 
 Designed but **not working yet**, because each needs an outside service:
 
-- **Email, SMS and WhatsApp:** nothing is sent yet. Links are shown on screen and written to the server log while developing.
+- **SMS and WhatsApp:** switched off for now; everything that needed SMS uses email instead. See [Planned: SMS and WhatsApp](#planned-sms-and-whatsapp).
 - **Payments:** Paystack is not connected. Plan changes create an invoice to pay by bank transfer, and Glomac marks it paid in the owner console.
-- **Daily billing run** (overdue invoices, reminders, read-only lock, licence expiry): built, but only runs once `CRON_SECRET` is set and a scheduler calls it.
+- **Daily billing run and email worker:** built, but they only run once `CRON_SECRET` is set (see [SETUP-EMAIL.md](SETUP-EMAIL.md)).
 - **File storage:** CVs, letters, documents and logos keep their file names only.
 - **USSD menu, offline mode and location clock-in:** not built.
-- **Two-factor sign-in:** saved as a company setting but not enforced at sign-in yet.
 - **Integrations** (Slack, accounting, bank, job boards and others): shown as "ask Glomac to connect" requests.
 
 ## Tech stack
@@ -133,6 +137,15 @@ npm run seed                                  # sample data (never on the live d
 npm run dev:website                           # http://localhost:3002
 npm run dev:hr                                # http://localhost:3000
 npm run dev:console                           # http://localhost:3001
+```
+
+Before you push, run the same checks GitHub runs on every push (`.github/workflows/ci.yml`):
+
+```bash
+npm run typecheck                             # every app and package
+npm run lint:website && npm run lint:hr && npm run lint:console
+npm test                                      # payroll rules, statutory remittances and email templates
+npm run build:website && npm run build:hr && npm run build:console
 ```
 
 Never commit `.env.local` files; `.gitignore` keeps them out. Full steps, demo sign-ins and checks are in [SETUP-WEBSITE.md](SETUP-WEBSITE.md), [SETUP-HR.md](SETUP-HR.md) and [SETUP-CONSOLE.md](SETUP-CONSOLE.md).
@@ -228,6 +241,42 @@ The design follows Nigerian rules. Each rate must be checked against current law
 - **Nigeria Data Protection Act (NDPA) 2023**: privacy notice, data processing agreement, audit log, and Glomac support access only when the client allows it.
 - Payments in naira (₦) through Paystack, by card, bank transfer or USSD (planned; Paystack is not connected yet).
 
+## Email
+
+Every email goes through one shared package, `packages/email`, using **Nodemailer over SMTP**. The mail server is chosen in the `.env.local` files (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`), so you can start with Gmail and later move to a company mailbox such as `notifications@theglomacgroup.com` or an email service, without changing code. With no SMTP settings, emails are written to the server log instead, and test sites show links and codes on screen.
+
+- **Sent straight away:** sign-up confirmation (with a Resend button), demo calendar invite, "application received", invitations, password resets, sign-in and two-factor codes, leave decisions, interview invites (with a calendar invite), offers, internship acceptance, school supervisor updates, certificates, console team invitations, new invoices, receipts and support-reply notices.
+- **Queued and sent in batches** by the email worker (`/api/cron/emails` in the owner console, every 15 minutes): payslips, overdue reminders, trial-ending, read-only, suspended and licence notices, monthly invoices and scheduled reports. Failed emails are tried again after 1, 5, 30 and 120 minutes.
+- **Daily run** (`/api/cron/billing`, 6 am Lagos): creates monthly and yearly invoices, marks overdue invoices, sends reminders on days 3, 7 and 14, locks unpaid workspaces, and emails scheduled reports.
+- Emails carry links, never payslip figures or report data, so staff data stays inside the app.
+- The owner console's **Emails** page lists every email, its status and errors, with "Try again".
+
+Setup, Gmail App Passwords, sending limits and moving to a company address: [SETUP-EMAIL.md](SETUP-EMAIL.md).
+
+## Planned: SMS and WhatsApp
+
+SMS and WhatsApp are **switched off** for now. Where the designs used SMS, the app uses email instead. We'll come back to them later.
+
+### Where SMS was going to be used
+
+| Place | Today (email instead) | With SMS later |
+| --- | --- | --- |
+| Sign-in code (M1, M2) | Code is emailed; the Phone tab is hidden | Staff without an email (drivers, cleaners, casual workers) sign in with their phone number |
+| Two-factor sign-in for owners and HR | Code is emailed | Optional SMS code |
+| Payslip alerts (N2) | "Payslip ready" email | Short text: "Your December pay has been paid" |
+| Clock-in codes (Integrations) | Shared kiosk tablet and the app | Codes by text |
+| "WhatsApp and SMS alerts" add-on (owner console, ₦8,000/month) | Don't sell it yet | Paid extra that covers SMS costs |
+
+### How to add SMS later
+
+1. Choose a Nigerian provider with an OTP route that reaches numbers on the Do Not Disturb (DND) list, for example **Termii** or **Africa's Talking** (it has a free sandbox for testing). International providers cost far more per SMS to Nigerian networks.
+2. Register a **transactional sender ID** (for example "Glomac") through the provider early: approval takes 2–3 weeks. A promotional sender ID can't be used for codes.
+3. Add a `packages/sms` package that works like `packages/email`: provider settings from env (`SMS_PROVIDER`, `SMS_API_KEY`, `SMS_SENDER_ID`), a "log only" mode when nothing is set, and the same queue and retries.
+4. Switch the Phone tab back on in `apps/hr/app/(auth)/forms.tsx` and the phone lookup in `requestCode` (`apps/hr/app/(auth)/actions.ts`), and remove "sms" and "whatsapp" from `PLANNED` on the Integrations page.
+5. Only send payslip and clock-in texts to companies with the "alerts" add-on.
+
+Expect about ₦2–₦6.50 per SMS page; there is no free plan for real messages.
+
 ## Repository layout
 
 ```text
@@ -237,12 +286,15 @@ glomac-workforce-suite/
 │   ├── hr/             # HR app for desktop, tablet and phone, plus the clock-in kiosk (port 3000)
 │   └── owner-console/  # Glomac's private console: clients, invoices, plans, licences, usage, support (port 3001)
 ├── packages/
-│   ├── db/             # MongoDB models, payroll rules (PAYE, pension, NHF), sign-in helpers, seed data
+│   ├── db/             # MongoDB models, payroll rules (PAYE, pension, NHF) and their tests, sign-in helpers, seed data
+│   ├── email/          # Email templates, Nodemailer sending, the email queue and worker, calendar invites, tests
 │   └── ui/             # Shared colours, fonts and components
+├── .github/workflows/  # ci.yml: typecheck, lint, tests and builds on every push
 ├── .env.example        # Settings to copy into each .env.local
 ├── SETUP-WEBSITE.md    # How to run and check the website
 ├── SETUP-HR.md         # How to run and check the HR app
 ├── SETUP-CONSOLE.md    # How to run and check the owner console
+├── SETUP-EMAIL.md      # How to set up email (Gmail now, a company address later) and the schedules
 ├── LICENSE
 └── README.md
 ```
@@ -258,8 +310,10 @@ glomac-workforce-suite/
 - [ ] Confirm the default SIWES/ITF form names (for example "ITF Form 8", "SCAF") with someone who runs SIWES placements
 - [ ] Trademark and CAC name check for "Workforce Suite" (a US company sells a product called "WorkForce Suite"; always using "Workforce Suite by Glomac" helps tell them apart)
 - [ ] Hosting (for example Vercel) and the production MongoDB Atlas cluster
-- [ ] Email and SMS provider, Paystack account, and file storage for uploads
-- [ ] A `CRON_SECRET` and a daily schedule for the owner console's billing run
+- [ ] Gmail App Password now; later a company sending address (e.g. `notifications@theglomacgroup.com`) with SPF, DKIM and DMARC records
+- [ ] Paystack account and file storage for uploads
+- [ ] A `CRON_SECRET` on the owner console, so the daily run and the 15-minute email worker start
+- [ ] SMS provider and sender ID (later; see [Planned: SMS and WhatsApp](#planned-sms-and-whatsapp))
 
 ## Licence
 

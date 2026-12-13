@@ -1,11 +1,23 @@
+// apps/hr/app/(app)/settings/actions.ts
 "use server";
 
 import { CertTemplate, ChecklistTemplate, Company, createInvite, Employee, Invoice, MODULES, nextInvoiceNumber, Plan, platformEvent, platformSettings, ROLES, STAFF_TYPES, User, type Role } from "@workforce/db";
 import { bool, done, EMAIL_RE, fail, log, mutCtx, num, str, strs } from "@/lib/actions";
 import { idOrNull } from "@/lib/data";
+import { lagosDate } from "@workforce/email";
+import { companyEmail, firstName, hrLink, roleLabel, sendQueuedSoon } from "@/lib/emails";
+import type { Ctx } from "@/lib/session";
 
 const ADMIN = ["owner", "hr"] as const;
 const COLOR = /^#[0-9a-f]{6}$/i;
+
+
+/** Email an invitation to the people app (design P1). */
+async function sendInvite(company: Ctx["company"], by: string, who: { name: string; email: string; role: string }, token: string, now: boolean) {
+  return companyEmail(company, who.email, "invite", {
+    first: firstName(who.name), by, role: roleLabel(who.role), expires: lagosDate(Date.now() + 7 * 864e5, true), link: hrLink(`/invite/${token}`),
+  }, { now, dedupeKey: `invite:${token}` });
+}
 
 /** L1: company details and branding. */
 export async function saveCompany(fd: FormData) {
@@ -174,14 +186,15 @@ export async function inviteUser(fd: FormData) {
   if (!EMAIL_RE.test(email)) fail("/settings/users/invite", "Enter a valid email address.");
   if (!["hr", "manager", "employee", "intern", "auditor", ...(ctx.role === "owner" ? ["owner"] : [])].includes(role)) fail("/settings/users/invite", "Choose a role.");
   const emp = idOrNull(str(fd, "employeeId")) ?? (await Employee.findOne({ companyId: ctx.company._id, email }).select("_id").lean())?._id;
+  let token = "";
   try {
-    const token = await createInvite(ctx.company._id, { name, email, role, employeeId: emp ?? undefined, invitedBy: ctx.user.name });
-    console.info(`[invite] ${email}: ${process.env.NEXT_PUBLIC_HR_URL ?? ""}/invite/${token}`);
+    token = await createInvite(ctx.company._id, { name, email, role, employeeId: emp ?? undefined, invitedBy: ctx.user.name });
   } catch (e) {
     fail("/settings/users/invite", (e as Error).message);
   }
+  const r = await sendInvite(ctx.company, ctx.user.name, { name, email, role }, token, true);
   await log(ctx, "Invited user", `${name} · ${role}`);
-  done("/settings/users", `Invitation for ${name} created. Copy their link from the list.`);
+  done("/settings/users", r.sent ? `Invitation emailed to ${name}. You can also copy their link from the list.` : `Invitation for ${name} created. Copy their link from the list.`);
 }
 
 /** Invite every staff member who has an email but no account. */
@@ -192,9 +205,16 @@ export async function inviteAll() {
   let n = 0;
   for (const s of staff) {
     if (linked.has(String(s._id)) || linked.has(s.email ?? "")) continue;
-    try { const t = await createInvite(ctx.company._id, { name: s.name, email: s.email ?? "", role: ["intern", "nysc", "apprentice"].includes(s.staffType ?? "") ? "intern" : "employee", employeeId: s._id, invitedBy: ctx.user.name }); console.info(`[invite] ${s.email}: ${process.env.NEXT_PUBLIC_HR_URL ?? ""}/invite/${t}`); n++; } catch { /* already has an account */ }
+    const role = ["intern", "nysc", "apprentice"].includes(s.staffType ?? "") ? "intern" : "employee";
+    try {
+      const t = await createInvite(ctx.company._id, { name: s.name, email: s.email ?? "", role, employeeId: s._id, invitedBy: ctx.user.name });
+      // Many at once: queued, and sent in batches by the email worker
+      await sendInvite(ctx.company, ctx.user.name, { name: s.name, email: s.email ?? "", role }, t, false);
+      n++;
+    } catch { /* already has an account */ }
   }
-  done("/settings/users", `${n} invitation${n === 1 ? "" : "s"} created.`);
+  if (n) sendQueuedSoon();
+  done("/settings/users", `${n} invitation${n === 1 ? "" : "s"} created and being emailed.`);
 }
 
 /** L10: switch modules on or off. */
@@ -211,6 +231,7 @@ export async function requestIntegration(fd: FormData) {
   const ctx = await mutCtx([...ADMIN]);
   const key = str(fd, "key").slice(0, 30);
   if (!key) fail("/settings/integrations", "Choose an integration.");
+  if (key === "sms" || key === "whatsapp") fail("/settings/integrations", "SMS and WhatsApp are planned for a later release.");
   const on = (ctx.company.integrations ?? []).includes(key);
   await Company.updateOne({ _id: ctx.company._id }, on ? { $pull: { integrations: key } } : { $addToSet: { integrations: key } });
   await log(ctx, on ? "Cancelled integration request" : "Requested integration", key);
@@ -242,6 +263,8 @@ export async function requestPlan(fd: FormData) {
   await Invoice.create({
     companyId: ctx.company._id, number, period: `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`, planKey: plan.key, amount, vat: Math.round((amount * vatPct) / 100), status: "due",
     issuedAt: now, dueAt: new Date(now.getTime() + 7 * 864e5), method: str(fd, "method") || "transfer", periodStart: now, periodEnd: end,
+    // Paying it switches the company to this plan (see the owner console's markPaid)
+    kind: "plan_change", cycle: yearly ? "yearly" : "monthly",
     lines: [{ description: `${plan.name} plan`, detail: yearly ? "12 months, billed yearly" : `${plan.minPeople}–${plan.maxPeople} people`, qty: 1, price: amount }],
   });
   await platformEvent("plan", `${ctx.company.name} asked to move to the ${plan.name} plan (${yearly ? "yearly" : "monthly"}), invoice ${number}`, ctx.company._id, ctx.user.name);

@@ -1,3 +1,4 @@
+// apps/hr/app/(app)/people/actions.ts
 "use server";
 
 import { randomInt } from "node:crypto";
@@ -5,6 +6,8 @@ import { Checklist, ChecklistTemplate, Company, createInvite, Employee, nextStaf
 import { hashPassword } from "@workforce/db/auth";
 import { bool, date, done, EMAIL_RE, fail, log, mutCtx, num, str } from "@/lib/actions";
 import { idOrNull, staffPrefix } from "@/lib/data";
+import { lagosDate } from "@workforce/email";
+import { companyEmail, firstName, hrLink, roleLabel } from "@/lib/emails";
 
 type Fields = ReturnType<typeof fields>;
 
@@ -55,8 +58,8 @@ export async function createEmployee(fd: FormData) {
     try {
       const role: Role = ["intern", "nysc", "apprentice"].includes(f.staffType) ? "intern" : "employee";
       const token = await createInvite(ctx.company._id, { name: f.name, email: f.email, role, employeeId: emp._id, invitedBy: ctx.user.name });
-      console.info(`[invite] ${f.email}: ${process.env.NEXT_PUBLIC_HR_URL ?? ""}/invite/${token}`);
-      msg += " Their app invitation link is on their profile.";
+      const r = await companyEmail(ctx.company, f.email, "invite", { first: firstName(f.name), by: ctx.user.name, role: roleLabel(role), expires: lagosDate(Date.now() + 7 * 864e5, true), link: hrLink(`/invite/${token}`) }, { now: true, dedupeKey: `invite:${token}` });
+      msg += r.sent ? " Their app invitation has been emailed to them." : " Their app invitation link is on their profile.";
     } catch (e) {
       msg += ` Invitation not created: ${(e as Error).message}`;
     }
@@ -96,13 +99,15 @@ export async function inviteToApp(fd: FormData) {
   if (!emp.email) fail(`/people/${id}`, "Add an email address first.");
   const role = (str(fd, "role") || (["intern", "nysc", "apprentice"].includes(emp.staffType ?? "") ? "intern" : "employee")) as Role;
   if (!["employee", "intern", "manager", "hr", "auditor"].includes(role)) fail(`/people/${id}`, "Choose a role.");
+  let token = "";
   try {
-    await createInvite(ctx.company._id, { name: emp.name, email: emp.email, role, employeeId: emp._id, invitedBy: ctx.user.name });
+    token = await createInvite(ctx.company._id, { name: emp.name, email: emp.email, role, employeeId: emp._id, invitedBy: ctx.user.name });
   } catch (e) {
     fail(`/people/${id}`, (e as Error).message);
   }
+  const r = await companyEmail(ctx.company, emp.email, "invite", { first: firstName(emp.name), by: ctx.user.name, role: roleLabel(role), expires: lagosDate(Date.now() + 7 * 864e5, true), link: hrLink(`/invite/${token}`) }, { now: true, dedupeKey: `invite:${token}` });
   await log(ctx, "Invited to app", emp.name);
-  done(`/people/${id}`, "Invitation created. Copy the link on this page and send it to them.");
+  done(`/people/${id}`, r.sent ? `Invitation emailed to ${emp.email}. The link is also on this page.` : "Invitation created. Copy the link on this page and send it to them.");
 }
 
 export async function removeAppAccess(fd: FormData) {

@@ -1,9 +1,11 @@
+// apps/owner-console/app/(console)/companies/actions.ts
 "use server";
 
 import { Company, createCompanyWithOwner, Plan, platformEvent } from "@workforce/db";
 import { bool, done, EMAIL_RE, fail, log, mutCtx, num, str, strs } from "@/lib/actions";
 import { FEATURES } from "@/lib/company";
 import { idOrNull } from "@/lib/data";
+import { PLATFORM_BRAND, queueEmail, urls } from "@workforce/email";
 
 const NG_STATES = ["Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue", "Borno", "Cross River", "Delta", "Ebonyi", "Edo", "Ekiti", "Enugu", "FCT", "Gombe", "Imo", "Jigawa", "Kaduna", "Kano", "Katsina", "Kebbi", "Kogi", "Kwara", "Lagos", "Nasarawa", "Niger", "Ogun", "Ondo", "Osun", "Oyo", "Plateau", "Rivers", "Sokoto", "Taraba", "Yobe", "Zamfara"];
 
@@ -29,20 +31,23 @@ export async function addCompany(fd: FormData) {
   const trial = str(fd, "start") !== "active";
   const price = num(fd, "price");
   if (planKey === "enterprise" && !trial && !(price > 0)) fail(back, "Enter the agreed monthly price for this Enterprise contract.");
-  let id = "";
+  let id = "", token = "";
   try {
     const r = await createCompanyWithOwner({ companyName: name, name: owner, email, phone: str(fd, "phone"), industry: str(fd, "industry"), quiet: true, size: `${plan.minPeople}–${plan.maxPeople > 9999 ? "+" : plan.maxPeople}` });
     id = String(r.company._id);
+    token = r.inviteToken ?? "";
     await Company.updateOne({ _id: r.company._id }, { $set: {
       planKey, state: state || "Lagos", billing: str(fd, "billing") === "yearly" ? "yearly" : "monthly", customPrice: planKey === "enterprise" && price > 0 ? price : 0,
-      ...(trial ? {} : { status: "active", trialEndsAt: null }),
+      // Paying from the start: the first invoice is made by the next daily billing run
+      ...(trial ? {} : { status: "active", trialEndsAt: null, nextInvoiceAt: new Date() }),
     } });
   } catch (e) {
     fail(back, (e as Error).message);
   }
   await log(ctx, "Added client company", name, id);
   await platformEvent(trial ? "trial" : "company", trial ? `${name} started a trial (added by Glomac)` : `${name} joined on the ${plan.name} plan`, id, ctx.user.name);
-  done(`/companies/${id}`, `${name} added. Send ${owner.split(" ")[0]} the invitation link below.`);
+  const sent = token ? await queueEmail({ to: email, kind: "workspace", platform: true, brand: PLATFORM_BRAND, companyId: id, dedupeKey: `workspace:${token}`, data: { first: owner.split(" ")[0], company: name, by: ctx.user.name, link: `${urls.hr()}/invite/${token}` } }, { now: true }) : null;
+  done(`/companies/${id}`, sent?.sent ? `${name} added. ${owner.split(" ")[0]} has been emailed a link to set a password (it’s also below).` : `${name} added. Send ${owner.split(" ")[0]} the invitation link below.`);
 }
 
 /** Move a company to another plan or billing period. It applies from the next invoice. */
@@ -58,7 +63,7 @@ export async function changePlan(fd: FormData) {
   c.planKey = plan.key;
   c.billing = str(fd, "billing") === "yearly" ? "yearly" : "monthly";
   c.customPrice = plan.key === "enterprise" ? price : 0;
-  if (c.status === "trial" && bool(fd, "endTrial")) { c.status = "active"; c.trialEndsAt = undefined; }
+  if (c.status === "trial" && bool(fd, "endTrial")) { c.status = "active"; c.trialEndsAt = undefined; c.nextInvoiceAt ??= new Date(); }
   await c.save();
   await log(ctx, "Changed plan", `${before} → ${plan.name}`, c._id);
   if (before !== plan.name) await platformEvent("plan", `${c.name} moved from ${before} to ${plan.name}`, c._id, ctx.user.name);

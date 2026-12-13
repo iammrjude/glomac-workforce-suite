@@ -1,8 +1,11 @@
+// apps/hr/app/(app)/approvals/actions.ts
 "use server";
 
 import { advancePayrollRun, Application, Employee, Job, LeaveRequest, notify, Offer, oid, PayrollRun, Timesheet } from "@workforce/db";
 import { done, fail, log, mutCtx, str } from "@/lib/actions";
 import { idOrNull } from "@/lib/data";
+import { lagosDate } from "@workforce/email";
+import { companyEmail, emailOffer, firstName, hrLink, queuePayslips } from "@/lib/emails";
 
 const back = (fd: FormData, fallback: string) => {
   const b = str(fd, "back");
@@ -19,7 +22,7 @@ export async function decideLeave(fd: FormData) {
   const req = await LeaveRequest.findOne({ _id: id, companyId: ctx.company._id });
   if (!req) fail(to, "That request wasn’t found.");
   if (req.status !== "pending") fail(to, "Someone has already decided this request.");
-  const emp = await Employee.findById(req.employeeId).select("name managerId leaveTaken").lean();
+  const emp = await Employee.findById(req.employeeId).select("name email managerId leaveTaken staffType").lean();
   if (ctx.role === "manager" && String(emp?.managerId) !== String(ctx.employee?._id)) fail(to, "Only this person’s manager or HR can decide.");
   req.status = decision;
   req.decidedBy = ctx.user.name;
@@ -29,6 +32,18 @@ export async function decideLeave(fd: FormData) {
   if (decision === "approved") {
     await Employee.updateOne({ _id: req.employeeId }, { $inc: { [`leaveTaken.${req.type}`]: req.days } });
   }
+  // Email them too (design P3). Also when it isn't approved, so they aren't left waiting.
+  const lt = (ctx.company.leaveTypes ?? []).find((t) => t.key === req.type);
+  const pick = (m: unknown, k: string) => Number((m instanceof Map ? m.get(k) : (m as Record<string, number> | undefined)?.[k]) ?? NaN);
+  const taken = (pick(emp?.leaveTaken, req.type) || 0) + (decision === "approved" ? req.days : 0);
+  const allowed = req.type === "annual" ? (pick(ctx.company.leaveByType, String(emp?.staffType)) || lt?.days || 0) : lt?.days ?? 0;
+  const typeName = (lt?.name ?? `${req.type} leave`).toLowerCase();
+  const dates = `${lagosDate(req.start)} – ${lagosDate(req.end)}`;
+  await companyEmail(ctx.company, emp?.email, decision === "approved" ? "leave" : "leave_declined", {
+    first: firstName(emp?.name), by: ctx.user.name, type: typeName, dates, days: String(req.days), comment: req.comment ?? "",
+    left: allowed ? `You have ${Math.max(0, allowed - taken)} day${allowed - taken === 1 ? "" : "s"} of ${typeName} left this year.` : "",
+    link: hrLink("/me/leave"),
+  }, { now: true, dedupeKey: `leave:${req._id}:${decision}` });
   await notify(ctx.company._id, req.employeeId, `Your ${req.type} leave (${req.days} day${req.days === 1 ? "" : "s"}) was ${decision === "approved" ? "approved" : "declined"} by ${ctx.user.name}.`, "/me/leave");
   await log(ctx, `${decision === "approved" ? "Approved" : "Declined"} leave`, emp?.name ?? "");
   done(to, decision === "approved" ? `Leave approved. ${emp?.name ?? "They"} has been told.` : `Leave declined. ${emp?.name ?? "They"} has been told.`);
@@ -41,6 +56,7 @@ export async function advancePayroll(fd: FormData) {
   const run = str(fd, "run");
   try {
     const r = await advancePayrollRun(ctx.company._id, run, ctx.user.name);
+    if (r.status === "paid") await queuePayslips(ctx.company, r);
     done(to, r.status === "paid" ? "Payroll marked as paid. Payslips are now ready for staff." : "Payroll approved and moved to the next step.");
   } catch (e) {
     if (e instanceof Error && !("digest" in e)) fail(to, e.message);
@@ -58,8 +74,9 @@ export async function approveOffer(fd: FormData) {
   offer.status = "sent";
   offer.sentAt = new Date();
   await offer.save();
-  const app = await Application.findById(offer.applicationId).select("name").lean();
+  const app = await Application.findById(offer.applicationId).select("name email jobId").lean();
   await Application.updateOne({ _id: offer.applicationId }, { $set: { stage: "offer" } });
+  await emailOffer(ctx.company, offer, app);
   await log(ctx, "Approved and sent offer", app?.name ?? "");
   done(to, `Offer sent to ${app?.name ?? "the candidate"}.`);
 }

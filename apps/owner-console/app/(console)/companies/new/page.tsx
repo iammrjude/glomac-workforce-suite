@@ -1,3 +1,4 @@
+// apps/owner-console/app/(console)/companies/new/page.tsx
 import type { Metadata } from "next";
 import { Building2 } from "lucide-react";
 import { Plan } from "@workforce/db";
@@ -39,7 +40,7 @@ export default async function NewCompanyPage({ searchParams }: PageProps<"/compa
               <label className="flex cursor-pointer items-start gap-3 rounded-[10px] border border-line p-3 has-checked:border-teal has-checked:bg-teal-50"><input type="radio" name="start" value="active" className="mt-1 accent-teal" /><span><b className="block text-sm">Paying client</b><span className="text-[12.5px] text-muted">Invoiced from the 1st of next month</span></span></label>
             </div>
           </fieldset>
-          <p className="text-[12.5px] text-muted sm:col-span-2">Signed in as {ctx.user.name}. Email isn’t connected yet, so you’ll copy the owner’s invitation link from the next page and send it yourself.</p>
+          <p className="text-[12.5px] text-muted sm:col-span-2">Signed in as {ctx.user.name}. We’ll email the owner a link to set their password. It’s also on the next page if you need to send it yourself.</p>
         </form>
       </Dialog>
     </>

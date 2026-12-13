@@ -1,62 +1,81 @@
+// apps/hr/lib/emails.ts
 import "server-only";
+import { after } from "next/server";
+import type { Types } from "mongoose";
+import { Employee, Job, Payslip } from "@workforce/db";
+import { brandOf, lagosDate, naira, emailEnabled, fromLine, processQueue, queueEmail, renderEmail as render, urls, type AnyKind, type Brand, type D } from "@workforce/email";
 
-/** Email templates (P1–P8). No email service is connected yet, so `sendEmail` only logs; these render the exact message that will go out. */
-export type Brand = { name: string; initials?: string | null; email?: string | null; phone?: string | null; colors?: { primary?: string | null; accent?: string | null; highlight?: string | null } | null };
-type Fact = [string, string];
-type Body = { subject: string; heading: string; intro: string; facts?: Fact[]; highlight?: string; note?: string; button?: [string, string]; attachment?: string; footer: string };
+/** Email templates live in packages/email. This file connects them to the HR app. */
+export { compose, EMAIL_KINDS, EMAIL_LABEL, type Brand, type EmailKind } from "@workforce/email";
 
-const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-const safeColor = (c: string | null | undefined, d: string) => (c && /^#[0-9a-f]{6}$/i.test(c) ? c : d);
-const safeUrl = (u: string) => (/^(https?:\/\/|\/)/.test(u) ? u : "#");
+/** For the previews under Settings → Emails: the rendered email and who it appears to come from. */
+export function renderEmail(kind: AnyKind, b: Brand, d: D) {
+  return { ...render(kind, b, d), from: fromLine(b) };
+}
 
-export const EMAIL_KINDS = ["invite", "payslip", "leave", "offer", "interview", "acceptance", "placement", "completion"] as const;
-export type EmailKind = (typeof EMAIL_KINDS)[number];
-export const EMAIL_LABEL: Record<EmailKind, string> = { invite: "Invitation to the app", payslip: "Payslip ready", leave: "Leave approved", offer: "Offer letter", interview: "Interview invitation", acceptance: "Internship acceptance", placement: "Supervisor: confirm placement", completion: "Certificate of completion" };
+/** Full link into the HR app, for emails. */
+export const hrLink = (path: string) => `${urls.hr()}${path}`;
 
-type D = Record<string, string>;
-const work = (b: Brand) => `You’re getting this because you work at ${b.name}. Questions? Reply to this email${b.phone ? ` or call HR on ${b.phone}` : ""}.`;
+/** Show links and codes on screen only on test sites, and only while emails aren't really being sent. */
+export const showDevLinks = () => !emailEnabled() && (process.env.NODE_ENV !== "production" || process.env.SHOW_DEV_LINKS === "1");
 
-export function compose(kind: EmailKind, b: Brand, d: D): Body {
-  switch (kind) {
-    case "invite": return { subject: `You’re invited to ${b.name}’s people app`, heading: `Welcome, ${d.first}`, intro: `${d.by} has invited you to ${b.name}’s people app as ${d.role}.`, note: `This link expires on ${d.expires}.`, button: ["Accept invitation", d.link!], footer: work(b) };
-    case "payslip": return { subject: `Your ${d.month} payslip is ready`, heading: `Your ${d.month} payslip is ready`, intro: `Hi ${d.first}, your pay for ${d.month} has been sent to your bank.`, highlight: d.net, facts: [["Paid to", d.bank!], ["Pay date", d.date!], ["Period", d.period!]], button: ["View payslip", d.link!], footer: work(b) };
-    case "leave": return { subject: `Leave approved: ${d.dates}`, heading: "Your leave is approved", intro: `Hi ${d.first}, ${d.by} approved your ${d.type} from ${d.dates} (${d.days} working days).`, note: d.left, button: ["See my leave", d.link!], footer: work(b) };
-    case "offer": return { subject: `Your offer from ${b.name}`, heading: `Congratulations, ${d.first}`, intro: `We’re delighted to offer you the role of ${d.role}, starting ${d.start}, at ${d.pay} a month.`, note: `Please accept or decline by ${d.by}.`, attachment: `Offer letter — ${d.name}.pdf`, button: ["Review and accept offer", d.link!], footer: `Questions about your offer? Reply to this email${b.phone ? ` or call ${b.phone}` : ""}.` };
-    case "interview": return { subject: `Interview for ${d.role}`, heading: "Interview invitation", intro: `Dear ${d.first}, thank you for applying to ${b.name}. We’d like to meet you for an interview.`, facts: [["When", d.when!], ["Where", d.where!], ["With", d.panel!], ["How long", d.length!]], button: ["Confirm I’ll attend", d.link!], footer: `You applied for a role at ${b.name}. Need to change the time? Reply to this email.` };
-    case "acceptance": return { subject: `Your placement at ${b.name}`, heading: `You’ve got a placement, ${d.first}`, intro: `${b.name} is pleased to offer you a placement in ${d.department} from ${d.dates}${d.stipend ? `, with a stipend of ${d.stipend} a month` : ""}.`, note: `Your acceptance letter is attached. Please accept by ${d.by}.`, attachment: `Acceptance letter ${d.ref}.pdf`, button: ["Accept my placement", d.link!], footer: `You’re getting this because you applied for an internship at ${b.name}.` };
-    case "placement": return { subject: `Please confirm: ${d.student}’s placement`, heading: "Please confirm a placement", intro: `Dear ${d.supervisor}, your student ${d.student}${d.matric ? ` (${d.matric})` : ""} has accepted a placement at ${b.name}, from ${d.dates}.`, note: "The same secure link lets you sign their weekly logbook during the programme. It only shows your own students.", button: ["Confirm placement", d.link!], footer: "You’re getting this because a student named you as their supervisor." };
-    case "completion": return { subject: "Your certificate of completion", heading: `Congratulations, ${d.first}!`, intro: `You have completed your programme at ${b.name}, ${d.dates}. Your certificate is ready.`, note: `Anyone can check it is genuine on the verify page using number ${d.number}.`, button: ["View certificate", d.link!], footer: `You’re getting this because you were an intern at ${b.name}.` };
+type CompanyLike = { _id: Types.ObjectId; name: string; initials?: string | null; email?: string | null; phone?: string | null; colors?: Brand["colors"] };
+
+/**
+ * Send (or queue) an email in a company's name. `now` sends it straight away; otherwise the email worker
+ * sends it within 15 minutes. Never throws, so a failed email never breaks the page.
+ */
+export function companyEmail(company: CompanyLike, to: string | null | undefined, kind: AnyKind, data: D, opts: { now?: boolean; dedupeKey?: string; ics?: string } = {}) {
+  if (!to) return Promise.resolve({ queued: false, sent: false, logged: false });
+  return queueEmail({ to, kind, brand: brandOf(company), data, companyId: company._id, dedupeKey: opts.dedupeKey, ics: opts.ics }, { now: opts.now });
+}
+
+/** After the page has answered, send the first emails in the queue (for bulk emails such as payslips). */
+export function sendQueuedSoon() {
+  after(async () => {
+    try { await processQueue({ max: 25, budgetMs: 20_000 }); } catch (e) { console.error("[email] queue run failed", e); }
+  });
+}
+
+/** First name for greetings. */
+export const firstName = (name?: string | null) => (name ?? "").trim().split(/\s+/)[0] || "there";
+export const roleLabel = (role: string) => ({ owner: "an owner", hr: "an HR admin", manager: "a manager", employee: "a staff member", intern: "an intern", auditor: "an auditor" })[role] ?? role;
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** "2026-12" → "December 2026" */
+export const monthName = (period: string, withYear = true) => {
+  const [y, m] = period.split("-").map(Number);
+  return `${MONTHS[(m ?? 1) - 1] ?? period}${withYear ? ` ${y}` : ""}`;
+};
+
+/**
+ * Payroll is paid: queue a "payslip ready" email (design P2) for everyone with an email address.
+ * The worker sends them in batches; the first batch goes straight after the page answers.
+ */
+export async function queuePayslips(company: CompanyLike, run: { _id: Types.ObjectId; period: string; payDate?: Date | null; paidAt?: Date | null }) {
+  const slips = await Payslip.find({ runId: run._id }).select("employeeId net").lean();
+  const people = new Map((await Employee.find({ _id: { $in: slips.map((s) => s.employeeId) } }).select("name email bankName accountLast4").lean()).map((e) => [String(e._id), e]));
+  let n = 0;
+  for (const s of slips) {
+    const e = people.get(String(s.employeeId));
+    if (!e?.email) continue;
+    const r = await companyEmail(company, e.email, "payslip", {
+      first: firstName(e.name), month: monthName(run.period, false), period: monthName(run.period), net: naira(s.net ?? 0),
+      bank: [e.bankName, e.accountLast4 ? `••••${e.accountLast4}` : ""].filter(Boolean).join(" ") || "Your bank account",
+      date: lagosDate(run.payDate ?? run.paidAt ?? new Date()), link: hrLink("/me/pay"),
+    }, { dedupeKey: `payslip:${s._id}` });
+    if (r.queued) n++;
   }
+  if (n) sendQueuedSoon();
+  return n;
 }
 
-/** Email-safe HTML: tables and inline styles only. Every value is escaped. */
-export function renderEmail(kind: EmailKind, b: Brand, d: D) {
-  const m = compose(kind, b, d);
-  const navy = safeColor(b.colors?.primary, "#14213D"), accent = safeColor(b.colors?.accent, "#1F7A70"), gold = safeColor(b.colors?.highlight, "#E9B949");
-  const facts = m.facts?.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0;border:1px solid #e3e7ec;border-radius:10px">${m.facts.map(([k, v], i) => `<tr><td style="padding:10px 14px;color:#5b6576;font-size:13px;${i ? "border-top:1px solid #eef0f3;" : ""}">${esc(k)}</td><td style="padding:10px 14px;font-size:14px;font-weight:600;color:#1b2333;text-align:right;${i ? "border-top:1px solid #eef0f3;" : ""}">${esc(v)}</td></tr>`).join("")}</table>` : "";
-  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(m.subject)}</title></head>
-<body style="margin:0;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;color:#1b2333">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6f8;padding:24px 12px"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e3e7ec">
-<tr><td style="background:${navy};padding:18px 24px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:${gold};color:${navy};font-weight:800;font-size:13px;width:36px;height:36px;text-align:center;border-radius:8px">${esc((b.initials || b.name.slice(0, 2)).toUpperCase())}</td><td style="padding-left:12px;color:#ffffff;font-weight:700;font-size:15px">${esc(b.name)}</td></tr></table></td></tr>
-<tr><td style="padding:28px 24px 8px">
-<h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;color:${navy}">${esc(m.heading)}</h1>
-<p style="margin:0 0 12px;font-size:15px;line-height:1.6">${esc(m.intro)}</p>
-${m.highlight ? `<p style="margin:16px 0 4px;font-size:13px;color:#5b6576">Net pay</p><p style="margin:0;font-size:30px;font-weight:800;color:${navy}">${esc(m.highlight)}</p>` : ""}
-${facts}
-${m.note ? `<p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#3a4456">${esc(m.note)}</p>` : ""}
-${m.attachment ? `<p style="margin:12px 0;padding:10px 14px;background:#f4f6f8;border-radius:8px;font-size:13px">Attached: ${esc(m.attachment)}</p>` : ""}
-${m.button ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:20px 0 8px"><tr><td style="background:${accent};border-radius:10px"><a href="${esc(safeUrl(m.button[1]))}" style="display:inline-block;padding:13px 22px;color:#ffffff;font-weight:700;font-size:15px;text-decoration:none">${esc(m.button[0])}</a></td></tr></table>` : ""}
-</td></tr>
-<tr><td style="padding:16px 24px 22px;border-top:1px solid #eef0f3;font-size:12px;line-height:1.6;color:#7a8394">${esc(m.footer)} Sent by Workforce Suite.</td></tr>
-</table></td></tr></table></body></html>`;
-  const text = [m.heading, "", m.intro, ...(m.highlight ? [`Net pay: ${m.highlight}`] : []), ...(m.facts ?? []).map(([k, v]) => `${k}: ${v}`), ...(m.note ? ["", m.note] : []), ...(m.button ? ["", `${m.button[0]}: ${m.button[1]}`] : []), "", m.footer].join("\n");
-  return { subject: m.subject, from: `${b.name} <${b.email || "hr@workforcesuite.ng"}> via Workforce Suite`, html, text };
-}
-
-/** Send an email. No provider is connected yet, so this logs the message; connect one (e.g. SMTP or a mail API) here. */
-export async function sendEmail(to: string, kind: EmailKind, b: Brand, d: D) {
-  const m = renderEmail(kind, b, d);
-  console.info(`[email:${kind}] to ${to} · ${m.subject}\n${m.text}`);
-  return { sent: false as const, ...m };
+/** The offer is sent (design P5). Candidates have no account, so they answer by replying. */
+export async function emailOffer(company: CompanyLike, offer: { _id: Types.ObjectId; salary?: number | null; startDate?: Date | null; respondBy?: Date | null }, app: { name: string; email?: string | null; jobId?: Types.ObjectId | null } | null) {
+  if (!app?.email) return;
+  const job = app.jobId ? await Job.findById(app.jobId).select("title").lean() : null;
+  await companyEmail(company, app.email, "offer", {
+    first: firstName(app.name), name: app.name, role: job?.title ?? "the role we discussed", pay: naira(offer.salary ?? 0),
+    start: offer.startDate ? lagosDate(offer.startDate, true) : "", by: offer.respondBy ? lagosDate(offer.respondBy, true) : "",
+  }, { now: true, dedupeKey: `offer:${offer._id}` });
 }

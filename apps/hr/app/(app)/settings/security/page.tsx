@@ -1,3 +1,4 @@
+// apps/hr/app/(app)/settings/security/page.tsx
 import type { Metadata } from "next";
 import { Download } from "lucide-react";
 import { Card, KV, PageHead } from "@/components/ui";
@@ -19,13 +20,13 @@ export default async function SecurityPage() {
         <Card title="Sign-in methods">
           <ul className="list text-[14px]">
             <li className="justify-between"><span><b className="block">Email and password</b><span className="text-[12.5px] text-muted">Office staff</span></span><span className="text-[13px] font-semibold text-teal">On</span></li>
-            <li className="justify-between"><span><b className="block">Phone or email with a one-time code</b><span className="text-[12.5px] text-muted">For staff without a work email. Codes are logged until SMS is connected.</span></span><span className="text-[13px] font-semibold text-teal">On</span></li>
+            <li className="justify-between"><span><b className="block">Email with a one-time code</b><span className="text-[12.5px] text-muted">No password needed: we email a 6-digit code. Sign-in by phone (SMS) is planned for later.</span></span><span className="text-[13px] font-semibold text-teal">On</span></li>
             <li className="justify-between"><span><b className="block">Google or Microsoft single sign-on</b><span className="text-[12.5px] text-muted">Needs the single sign-on integration</span></span><span className="text-[13px] text-muted">Off</span></li>
           </ul>
         </Card>
         <Card title="Protection">
           <div className="flex flex-col gap-4">
-            <label className="flex items-start gap-3"><input type="checkbox" name="twoFactor" defaultChecked={!!s?.twoFactor} className="mt-1 size-4 accent-teal" /><span><b className="block text-[14px]">Two-factor sign-in for owner and HR</b><span className="text-[12.5px] text-muted">Saved as your policy and shown to staff. The extra code step switches on when email or SMS is connected.</span></span></label>
+            <label className="flex items-start gap-3"><input type="checkbox" name="twoFactor" defaultChecked={!!s?.twoFactor} className="mt-1 size-4 accent-teal" /><span><b className="block text-[14px]">Two-factor sign-in for owner and HR</b><span className="text-[12.5px] text-muted">Owners and HR type a 6-digit code we email them after their password.</span></span></label>
             <div className="field"><label htmlFor="sessionHours">Sign people out after (hours)</label><input id="sessionHours" name="sessionHours" type="number" min={1} max={72} className="inp w-32" defaultValue={s?.sessionHours ?? 12} /></div>
             <p className="text-[12.5px] text-muted">Passwords must be at least 10 characters. A one-time code stops working after 5 wrong tries or 10 minutes.</p>
           </div>

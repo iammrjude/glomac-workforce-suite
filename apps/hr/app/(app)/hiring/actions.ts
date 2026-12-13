@@ -1,8 +1,11 @@
+// apps/hr/app/(app)/hiring/actions.ts
 "use server";
 
 import { Application, Employee, Interview, Job, JOB_STAGES, nextStaffNo, notify, Offer, STAFF_TYPES, type StaffType } from "@workforce/db";
 import { bool, date, done, EMAIL_RE, fail, log, mutCtx, num, str, strs } from "@/lib/actions";
 import { idOrNull, staffPrefix } from "@/lib/data";
+import { calendarInvite, fromAddress, lagosDateTime } from "@workforce/email";
+import { companyEmail, emailOffer, firstName } from "@/lib/emails";
 
 const go = (fd: FormData, fallback: string) => {
   const b = str(fd, "back");
@@ -90,9 +93,17 @@ export async function moveCandidate(fd: FormData) {
     const at = new Date(`${str(fd, "date")}T${str(fd, "time") || "10:00"}:00+01:00`);
     if (Number.isNaN(at.getTime())) fail(back, "Check the interview date and time.");
     const panel = strs(fd, "panel").map(idOrNull).filter((x) => x !== null);
-    await Interview.create({ companyId: ctx.company._id, applicationId: a._id, at, kind: str(fd, "format") || "Panel interview", place: str(fd, "place") || str(fd, "format") || "Office", panel });
+    const iv = await Interview.create({ companyId: ctx.company._id, applicationId: a._id, at, kind: str(fd, "format") || "Panel interview", place: str(fd, "place") || str(fd, "format") || "Office", panel });
+    // Email the candidate with a calendar invite (design P4)
+    const job = await Job.findById(a.jobId).select("title").lean();
+    const names = (await Employee.find({ _id: { $in: panel } }).select("name").lean()).map((p) => p.name).join(", ");
+    const role = job?.title ?? "the role";
+    const org = ctx.company.email && EMAIL_RE.test(ctx.company.email) ? ctx.company.email : fromAddress().address;
+    const ics = calendarInvite({ uid: `interview-${iv._id}@workforcesuite`, start: at, minutes: 45, title: `Interview: ${role} at ${ctx.company.name}`, location: iv.place, description: `Interview for ${role}. Reply to the email to change the time.`, organizer: { name: ctx.company.name, email: org }, attendee: { name: a.name, email: a.email } });
+    const r = await companyEmail(ctx.company, a.email, "interview", { first: firstName(a.name), role, when: lagosDateTime(at), where: iv.place, panel: names, length: "About 45 minutes" }, { now: true, ics, dedupeKey: `interview:${iv._id}` });
+    if (r.sent || r.logged) extra = " The candidate has been emailed an invite.";
     for (const p of panel) await notify(ctx.company._id, p, `You’re on the interview panel for ${a.name} on ${at.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Lagos" })}.`, "/hiring/interviews");
-    extra = " Interview booked.";
+    extra = ` Interview booked.${extra}`;
   }
   await log(ctx, `Moved candidate to ${stage}`, a.name);
   done(back, `${a.name} moved to ${stage === "rejected" ? "not this time" : stage}.${extra}`);
@@ -147,7 +158,7 @@ export async function createOffer(fd: FormData) {
   a.stage = "offer";
   await a.save();
   // The owner sends it, unless the owner made it.
-  if (ctx.role === "owner") { o.status = "sent"; o.sentAt = new Date(); await o.save(); }
+  if (ctx.role === "owner") { o.status = "sent"; o.sentAt = new Date(); await o.save(); await emailOffer(ctx.company, o, a); }
   await log(ctx, "Prepared offer", a.name);
   done(`/hiring/offers?sel=${o._id}`, ctx.role === "owner" ? `Offer sent to ${a.name}.` : `Offer for ${a.name} is waiting for the owner’s sign-off.`);
 }

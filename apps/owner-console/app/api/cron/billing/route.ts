@@ -1,19 +1,22 @@
-import { timingSafeEqual } from "node:crypto";
+// apps/owner-console/app/api/cron/billing/route.ts
 import { connect } from "@workforce/db";
-import { billingRun } from "@/lib/billing";
+import { processQueue } from "@workforce/email";
+import { dailyRun } from "@/lib/billing";
+import { cronAllowed, notAllowed } from "@/lib/cron";
+
+export const maxDuration = 60;
 
 /**
- * Daily billing run. Call with the header  Authorization: Bearer <CRON_SECRET>
- * (Vercel Cron sends this automatically when CRON_SECRET is set). Without CRON_SECRET it is switched off.
+ * The daily run (05:00 UTC = 6 am Lagos): new monthly/yearly invoices, overdue invoices and reminders,
+ * read-only and suspended workspaces, trial and licence notices, and scheduled report emails.
+ * Then it sends what it can of the email queue; the email worker sends the rest.
+ * Call with the header  Authorization: Bearer <CRON_SECRET>. Without CRON_SECRET it is switched off.
  */
 export async function GET(req: Request) {
-  const secret = process.env.CRON_SECRET ?? "";
-  const sent = req.headers.get("authorization") ?? "";
-  const want = `Bearer ${secret}`;
-  if (secret.length < 16 || sent.length !== want.length || !timingSafeEqual(Buffer.from(sent), Buffer.from(want))) {
-    return Response.json({ ok: false, error: "Not allowed." }, { status: 401 });
-  }
+  if (!cronAllowed(req)) return notAllowed();
   await connect();
-  const result = await billingRun();
-  return Response.json({ ok: true, ...result });
+  const result = await dailyRun();
+  const emails = await processQueue({ max: 100, budgetMs: 25_000 });
+  return Response.json({ ok: true, ...result, emails });
 }
+export const POST = GET;

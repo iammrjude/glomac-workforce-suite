@@ -1,3 +1,4 @@
+// apps/hr/app/(auth)/sign-in/page.tsx
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AuthFrame } from "@/components/auth-frame";
@@ -17,7 +18,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
   return (
     <AuthFrame>
       <h1>Sign in</h1>
-      <p className="mb-6 mt-1.5 text-sm text-muted">Use your work email or the phone number HR has on file.</p>
+      <p className="mb-6 mt-1.5 text-sm text-muted">Use your work email.</p>
       {ok ? <p role="status" className="mb-4 rounded-[10px] bg-teal-50 px-3.5 py-3 text-sm text-teal-600">{ok}</p> : null}
       {sp(q.expired) ? <p role="status" className="mb-4 rounded-[10px] bg-gold-50 px-3.5 py-3 text-sm text-[#5e4508]">Your session ended. Please sign in again.</p> : null}
       <SignInForm />

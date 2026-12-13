@@ -1,3 +1,4 @@
+<!-- SETUP-HR.md -->
 # Workforce Suite HR app: setup
 
 The HR app (`apps/hr`) is where companies run their people work: staff records, hiring, interns, leave, attendance, payroll, reviews, training and settings. It runs on port 3000 and uses the same database (`packages/db`) and styles (`packages/ui`) as the website.
@@ -34,8 +35,11 @@ Before you push:
 ```bash
 npm run typecheck -w hr
 npm run lint:hr
+npm test        # payroll and remittance tests
 npm run build:hr
 ```
+
+The payroll tests live in `packages/db/src/payroll.test.ts` (PAYE, pension, NHF, rent relief, staff types) and `apps/hr/lib/payroll.test.ts` (remittance amounts and due dates). If you change a rate, update the expected figures there too.
 
 To try it like production: `npm run build:hr`, then `npm run start:hr`.
 
@@ -76,10 +80,10 @@ Every password is `Password123!`. Every Acme kiosk PIN is `1234`. New owners fro
 
 These parts are built but need an outside service before they work for real:
 
-- **Email and SMS.** Nothing is sent. Invitation, offer and sign-in links are shown on screen while developing and written to the server log (`[invite]`, `[email:…]`, `[sign-in code]`). The templates are in `apps/hr/lib/emails.ts`; connect a provider in `sendEmail()`.
+- **Email** is built (`packages/email`) and goes out once the SMTP settings are set: see [SETUP-EMAIL.md](SETUP-EMAIL.md). Without them, emails are written to the server log (`[email:…]`) and test sites show links and codes on screen.
+- **SMS and WhatsApp** are switched off. Sign-in codes and two-factor codes are emailed instead. See "Planned: SMS and WhatsApp" in the README.
 - **Payments.** Paystack isn't connected. "Change plan" creates a due invoice (numbered `INV-YYYY-NNNN`) to pay by bank transfer, and Glomac marks it paid in the owner console.
 - **File uploads.** Documents, CVs and logos keep their names only, not the files.
 - **Integrations** (WhatsApp, Slack, accounting, bank, job boards) are "ask Glomac to connect" requests.
-- **Two-factor sign-in** is saved as a policy but the extra code step isn't enforced yet.
 - **Offline kiosk.** The clock-in tablet needs an internet connection.
 - The bank payment file only has the last 4 digits of account numbers, because full numbers aren't stored.

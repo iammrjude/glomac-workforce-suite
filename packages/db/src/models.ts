@@ -1,3 +1,4 @@
+// packages/db/src/models.ts
 import mongoose, { Schema, type InferSchemaType, type Model, type Types } from "mongoose";
 
 const { ObjectId } = Schema.Types;
@@ -109,7 +110,20 @@ const companySchema = new Schema({
   // Kinds of worker this company has (chosen during setup)
   staffTypes: { type: [String], default: [...STAFF_TYPES] },
   // Report builder presets: a name and the query string that rebuilds the report
-  savedReports: { type: [{ name: String, query: String, by: String, at: Date }], default: [] },
+  savedReports: {
+    type: [{
+      name: String, query: String, by: String, at: Date,
+      // Optional schedule: email a "report ready" link to chosen HR/owner users
+      schedule: {
+        frequency: { type: String, enum: ["none", "weekly", "monthly"], default: "none" },
+        day: { type: Number, default: 1 }, // weekly: 0 Sunday … 6 Saturday; monthly: 1–28
+        recipients: { type: [ObjectId], default: [] }, // User ids in this company
+        nextRunAt: Date,
+        lastRunAt: Date,
+      },
+    }],
+    default: [],
+  },
   // Shared clock-in tablets: a hash of each device's secret and where it is
   kiosks: { type: [{ tokenHash: String, location: String, by: String, at: Date }], default: [] },
   /* Owner console */
@@ -124,6 +138,8 @@ const companySchema = new Schema({
   // When they became a client (sign-up date), and an agreed monthly price for Enterprise contracts
   customerSince: { type: Date },
   customPrice: { type: Number, default: 0 },
+  // The date the next subscription invoice is due to be created (set when a paid plan starts)
+  nextInvoiceAt: { type: Date },
 }, opts);
 export const Company = mk("Company", companySchema);
 export type CompanyDoc = WithId<InferSchemaType<typeof companySchema>>;
@@ -587,8 +603,43 @@ const invoiceSchema = new Schema({
   failReason: { type: String, default: "" },
   remindersSent: { type: [Date], default: [] },
   void: { type: Boolean, default: false },
+  // What created it: the monthly/yearly run, a plan change, or Glomac by hand
+  kind: { type: String, enum: ["subscription", "plan_change", "manual"], default: "manual" },
+  // For subscription and plan-change invoices: whether this pays for a month or a year
+  cycle: { type: String, enum: ["monthly", "yearly"] },
+  // One subscription invoice per company per period, e.g. "sub:<companyId>:2027-01"; stops duplicates
+  cycleKey: { type: String, unique: true, sparse: true },
 }, opts);
 export const Invoice = mk("Invoice", invoiceSchema);
+
+/* ───────────── Email queue ───────────── */
+
+// pending: waiting · sending: being sent now · sent · failed: gave up after 5 tries · logged: no SMTP set up, written to the log
+export const EMAIL_STATUS = ["pending", "sending", "sent", "failed", "logged"] as const;
+/** One email waiting to be sent (or already sent). Sent by the email worker; see packages/email. */
+const emailJobSchema = new Schema({
+  to: { type: String, required: true },
+  kind: { type: String, required: true },
+  // Company the email is about (for the console's email log), if any
+  companyId: { type: ObjectId, ref: "Company", index: true },
+  // true: sent as Workforce Suite; false: sent in the company's name ("Adewale Foods via Workforce Suite")
+  platform: { type: Boolean, default: false },
+  // Sender branding and the template's values, kept so the email can be rendered when it is sent
+  brand: { type: Schema.Types.Mixed, default: {} },
+  data: { type: Schema.Types.Mixed, default: {} },
+  // Optional calendar invite (.ics text)
+  ics: { type: String },
+  status: { type: String, enum: EMAIL_STATUS, default: "pending", index: true },
+  sendAfter: { type: Date, default: () => new Date(), index: true },
+  attempts: { type: Number, default: 0 },
+  lastError: { type: String, default: "" },
+  sentAt: Date,
+  subject: { type: String, default: "" },
+  // Unique key so the same email is never queued twice (e.g. "reminder:INV-2026-0318:day7")
+  dedupeKey: { type: String, unique: true, sparse: true },
+}, opts);
+emailJobSchema.index({ status: 1, sendAfter: 1 });
+export const EmailJob = mk("EmailJob", emailJobSchema);
 
 const licenceSchema = new Schema({
   companyId: { type: ObjectId, ref: "Company", required: true, index: true },

@@ -1,3 +1,4 @@
+// apps/owner-console/lib/nav.ts
 import type { Area } from "./session";
 
 export type NavItem = { label: string; href: string; icon: string; area: Area; count?: "invoices" | "support" };
@@ -16,6 +17,7 @@ const GROUPS: NavGroup[] = [
     { label: "Support inbox", href: "/support", icon: "mail", area: "support", count: "support" },
   ] },
   { label: "Glomac", items: [
+    { label: "Emails", href: "/emails", icon: "send", area: "settings" },
     { label: "Owner settings", href: "/settings", icon: "settings", area: "settings" },
   ] },
 ];

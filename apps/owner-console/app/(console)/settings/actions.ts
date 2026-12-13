@@ -1,9 +1,11 @@
+// apps/owner-console/app/(console)/settings/actions.ts
 "use server";
 
 import { randomBytes } from "node:crypto";
 import { platformEvent, PlatformSettings, platformSettings, User } from "@workforce/db";
 import { bool, done, EMAIL_RE, fail, log, mutCtx, num, str } from "@/lib/actions";
 import { DAY, idOrNull } from "@/lib/data";
+import { PLATFORM_BRAND, queueEmail, urls } from "@workforce/email";
 
 /** Shown on every invoice and on the website. */
 export async function saveBusiness(fd: FormData) {
@@ -37,10 +39,17 @@ export async function saveBilling(fd: FormData) {
   done("/settings", "Billing rules saved.");
 }
 
+/** Email a console invitation (the link is also shown on the team member's page). */
+async function emailInvite(u: { email: string; name: string; consoleRole?: string | null; inviteToken?: string | null }, by: string) {
+  if (!u.inviteToken) return { sent: false };
+  const role = { owner: "an owner (full access)", sales: "sales (client companies and invoices)", support: "support" }[u.consoleRole ?? ""] ?? "a team member";
+  return queueEmail({ to: u.email, kind: "console_invite", platform: true, brand: PLATFORM_BRAND, dedupeKey: `console-invite:${u.inviteToken}`, data: { first: u.name.split(" ")[0], by, role, link: `${urls.console()}/invite/${u.inviteToken}` } }, { now: true });
+}
+
 const ROLES = ["owner", "sales", "support"] as const;
 const role = (fd: FormData) => (ROLES as readonly string[]).includes(str(fd, "consoleRole")) ? (str(fd, "consoleRole") as (typeof ROLES)[number]) : null;
 
-/** Adds a Glomac team member and makes an invitation link (no email is sent: copy the link to them). */
+/** Adds a Glomac team member and emails them an invitation link (also shown on their page). */
 export async function inviteMember(fd: FormData) {
   const ctx = await mutCtx("settings");
   const back = "/settings/team/new";
@@ -52,7 +61,8 @@ export async function inviteMember(fd: FormData) {
   const u = await User.create({ name, email, role: "glomac_admin", consoleRole: r, status: "invited", inviteToken: randomBytes(24).toString("hex"), inviteExpires: new Date(Date.now() + 7 * DAY), invitedBy: ctx.user.name });
   await log(ctx, "Invited Glomac team member", `${name} (${email}) · ${r}`);
   await platformEvent("settings", `${name} was invited to the owner console`, null, ctx.user.name);
-  done(`/settings/team/${u._id}`, "Invitation made. Copy the link and send it to them.");
+  const mail = await emailInvite(u, ctx.user.name);
+  done(`/settings/team/${u._id}`, mail.sent ? `Invitation emailed to ${name}. The link is also below.` : "Invitation made. Copy the link and send it to them.");
 }
 
 async function owners() {
@@ -90,6 +100,7 @@ export async function setMemberActive(fd: FormData) {
     if (!u.passwordHash) { u.inviteToken = randomBytes(24).toString("hex"); u.inviteExpires = new Date(Date.now() + 7 * DAY); }
   }
   await u.save();
+  if (on && !u.passwordHash) await emailInvite(u, ctx.user.name);
   await log(ctx, on ? "Turned on console access" : "Turned off console access", u.name);
   done(on && !u.passwordHash ? `/settings/team/${u._id}` : "/settings", on ? `${u.name} can use the console again.` : `${u.name} can no longer sign in to the console.`);
 }
@@ -101,7 +112,8 @@ export async function newInviteLink(fd: FormData) {
   u.inviteToken = randomBytes(24).toString("hex"); u.inviteExpires = new Date(Date.now() + 7 * DAY);
   await u.save();
   await log(ctx, "Made a new console invitation link", u.name);
-  done(`/settings/team/${u._id}`, "New link made. The old one no longer works.");
+  const r = await emailInvite(u, ctx.user.name);
+  done(`/settings/team/${u._id}`, r.sent ? "New link made and emailed. The old one no longer works." : "New link made. The old one no longer works.");
 }
 
 const DOCS = ["terms", "privacy", "dpa"];

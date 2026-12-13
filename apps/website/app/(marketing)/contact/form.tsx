@@ -1,3 +1,4 @@
+// apps/website/app/(marketing)/contact/form.tsx
 "use client";
 
 import { useActionState, useState } from "react";
@@ -12,6 +13,7 @@ export function DemoForm({ slots, topic }: { slots: Array<[string, string]>; top
   const [state, action] = useActionState<ContactState, FormData>(bookDemo, {});
   const v = state.values ?? {};
   const [slot, setSlot] = useState(v.slot ?? "");
+  const [slotAt, setSlotAt] = useState(v.slotAt ?? "");
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       <h2 className="font-display text-2xl font-extrabold">Pick a time</h2>
@@ -26,9 +28,10 @@ export function DemoForm({ slots, topic }: { slots: Array<[string, string]>; top
       <fieldset>
         <legend className="mb-2 text-[13px] font-semibold text-ink">Available times (Lagos time) <span aria-hidden>*</span></legend>
         <input type="hidden" name="slot" value={slot} />
+        <input type="hidden" name="slotAt" value={slotAt} />
         <div className="grid gap-2 sm:grid-cols-2">
           {slots.map(([value, label]) => (
-            <button key={value} type="button" aria-pressed={slot === label} onClick={() => setSlot(label)} className={cn("h-12 rounded-[10px] border px-3 text-sm font-semibold transition", slot === label ? "border-teal bg-teal-50 text-teal-600" : "border-[#d5dae1] bg-white text-ink hover:border-navy")}>{label}</button>
+            <button key={value} type="button" aria-pressed={slot === label} onClick={() => { setSlot(label); setSlotAt(value); }} className={cn("h-12 rounded-[10px] border px-3 text-sm font-semibold transition", slot === label ? "border-teal bg-teal-50 text-teal-600" : "border-[#d5dae1] bg-white text-ink hover:border-navy")}>{label}</button>
           ))}
         </div>
       </fieldset>

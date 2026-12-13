@@ -1,8 +1,10 @@
+// apps/owner-console/app/(console)/support/actions.ts
 "use server";
 
 import { Company, platformEvent, SupportTicket } from "@workforce/db";
 import { done, fail, log, mutCtx, str } from "@/lib/actions";
 import { idOrNull } from "@/lib/data";
+import { PLATFORM_BRAND, queueEmail, urls } from "@workforce/email";
 
 const back = (id: string, f: string) => `/support?${new URLSearchParams({ ...(f ? { f } : {}), t: id })}`;
 
@@ -32,6 +34,10 @@ export async function answerTicket(fd: FormData) {
   else if (body) t.status = "waiting";
   await t.save();
   const c = await Company.findById(t.companyId).select("name").lean();
+  // Tell the client there's a reply (the reply itself stays in the app)
+  if (body && t.fromEmail) {
+    await queueEmail({ to: t.fromEmail, kind: "support_reply", platform: true, brand: PLATFORM_BRAND, companyId: t.companyId, dedupeKey: `support:${t._id}:${t.messages.length}`, data: { first: (t.from ?? "").split(" ")[0], subject: t.subject ?? "your request", link: `${urls.hr()}/settings/support` } }, { now: true });
+  }
   await log(ctx, mode === "close" ? "Closed support ticket" : "Replied to support ticket", t.subject ?? "", t.companyId);
   if (mode === "close") await platformEvent("support", `Support ticket closed for ${c?.name ?? "a company"}: ${t.subject}`, t.companyId, ctx.user.name);
   done(back(id, f), mode === "close" ? (body ? "Reply sent and ticket closed." : "Ticket closed.") : "Reply sent. The ticket waits for the client.");

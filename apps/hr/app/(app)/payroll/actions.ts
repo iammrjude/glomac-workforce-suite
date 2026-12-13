@@ -1,8 +1,10 @@
+// apps/hr/app/(app)/payroll/actions.ts
 "use server";
 
 import { advancePayrollRun, PayrollRun, preparePayrollRun } from "@workforce/db";
 import { date, done, fail, log, mutCtx, str } from "@/lib/actions";
 import { idOrNull } from "@/lib/data";
+import { queuePayslips } from "@/lib/emails";
 
 /** M6: prepare (or re-prepare) a payroll run from everyone's current pay. */
 export async function prepareRun(fd: FormData) {
@@ -31,8 +33,9 @@ export async function markPaid(fd: FormData) {
   if (run.status !== "owner_approved") fail(`/payroll/${run.period}`, "Only a fully approved run can be marked as paid.");
   await advancePayrollRun(ctx.company._id, String(run._id), ctx.user.name);
   await PayrollRun.updateOne({ _id: run._id }, { $set: { bankRef: ref, paidAt: new Date() } });
+  const emailed = await queuePayslips(ctx.company, { _id: run._id, period: run.period, payDate: run.payDate, paidAt: new Date() });
   await log(ctx, "Marked payroll as paid", `${run.period} · ${ref}`);
-  done(`/payroll/${run.period}`, "Payroll marked as paid. Payslips are now in each person’s app.");
+  done(`/payroll/${run.period}`, `Payroll marked as paid. Payslips are now in each person’s app${emailed ? `, and ${emailed} payslip email${emailed === 1 ? " is" : "s are"} on the way` : ""}.`);
 }
 
 /** N2: record that a statutory remittance was filed. */

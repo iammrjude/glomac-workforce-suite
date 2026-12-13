@@ -1,3 +1,4 @@
+// apps/website/app/(marketing)/features/page.tsx
 import type { Metadata } from "next";
 import { Briefcase, CalendarDays, Download, GraduationCap, Palette, ShieldCheck, Smartphone, Wallet, type LucideIcon } from "lucide-react";
 import { CheckList, Eyebrow, H2, PageHero, Wrap, cn } from "@/components/ui";
@@ -18,7 +19,7 @@ const SECTIONS: Array<{ id: string; eyebrow: string; title: string; items: strin
 const EXTRAS: Array<{ title: string; text: string; Icon: LucideIcon }> = [
   { title: "Your brand", text: "Your logo, name and colours on every screen and payslip.", Icon: Palette },
   { title: "Your data, protected", text: "Built to follow the Nigeria Data Protection Act.", Icon: ShieldCheck },
-  { title: "Works on any phone", text: "Light app, SMS alerts and USSD.", Icon: Smartphone },
+  { title: "Works on any phone", text: "Light app and email alerts.", Icon: Smartphone },
   { title: "Take it with you", text: "Export everything to Excel at any time.", Icon: Download },
 ];
 

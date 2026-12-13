@@ -7,10 +7,12 @@
     "build": "next build",
     "start": "next start -p 3000",
     "lint": "eslint",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "node --conditions=react-server --test \"lib/**/*.test.ts\""
   },
   "dependencies": {
     "@workforce/db": "*",
+    "@workforce/email": "*",
     "@workforce/ui": "*",
     "lucide-react": "^1.89.0",
     "next": "16.5.1",

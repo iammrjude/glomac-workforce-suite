@@ -1,3 +1,4 @@
+// apps/hr/app/(auth)/actions.ts
 "use server";
 
 import { createHash, randomInt } from "node:crypto";
@@ -7,12 +8,12 @@ import { audit, Company, connect, deviceFrom, Employee, SignInEvent, User } from
 import { hashPassword, randomToken, verifyPassword } from "@workforce/db/auth";
 import { homeFor, startSession } from "@/lib/session";
 import { EMAIL_RE, str } from "@/lib/actions";
+import { companyEmail, firstName, hrLink, showDevLinks } from "@/lib/emails";
 
 export type AuthState = { error?: string; values?: Record<string, string>; sent?: boolean; devCode?: string; devLink?: string; to?: string };
 
 const OTP_COOKIE = "wfs_otp";
-const showDev = () => process.env.NODE_ENV !== "production" || process.env.SHOW_DEV_LINKS === "1";
-const appUrl = () => process.env.NEXT_PUBLIC_HR_URL ?? "http://localhost:3000";
+const showDev = showDevLinks;
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
 /** Password rules from design D9: 10+ characters, letters and numbers, at least one symbol. */
@@ -54,39 +55,45 @@ export async function signIn(_: AuthState, fd: FormData): Promise<AuthState> {
   if (user.status === "disabled") return { error: "This account has been turned off. Ask your HR team.", values };
   if (user.status === "invited") return { error: "Activate your account from the invitation link first.", values };
   if (!user.companyId) return { error: "This account is for the Glomac console, not the HR app.", values };
+  // Two-factor sign-in (Settings → Security): owners and HR also type a code we email them.
+  const company = await Company.findById(user.companyId).select("security name initials email phone colors").lean();
+  if (company?.security?.twoFactor && (user.role === "owner" || user.role === "hr")) {
+    const code = await newCode(user);
+    await companyEmail(company, user.email, "code", { first: firstName(user.name), code }, { now: true });
+    (await cookies()).set(OTP_COOKIE, String(user._id), { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 600 });
+    redirect(`/sign-in/code?to=${encodeURIComponent(masked(user.email))}&step=2fa${showDev() ? `&dev=${code}` : ""}`);
+  }
   redirect(await finishSignIn(String(user._id), fd.get("remember") === "on"));
 }
 
-/** Send a one-time code to a phone number or email (designs M1, M2). */
-export async function requestCode(_: AuthState, fd: FormData): Promise<AuthState> {
-  const mode = str(fd, "mode") === "email" ? "email" : "phone";
-  const raw = str(fd, "who");
-  const values = { who: raw, mode };
-  await connect();
-  let user = null;
-  if (mode === "email") {
-    if (!EMAIL_RE.test(raw.toLowerCase())) return { error: "Enter your full work email.", values };
-    user = await User.findOne({ email: raw.toLowerCase() });
-  } else {
-    const digits = raw.replace(/\D/g, "").replace(/^234/, "").replace(/^0/, "");
-    if (digits.length < 10) return { error: "Enter the phone number HR has on file, like 0803 000 0000.", values };
-    const emp = await Employee.findOne({ phone: { $regex: digits.slice(-10).split("").join("\\D*") + "$" } }).select("_id").lean();
-    if (emp) user = await User.findOne({ employeeId: emp._id });
-  }
-  if (!user || user.status !== "active" || !user.companyId) {
-    return { error: mode === "phone" ? "We can’t find that number. Ask HR to add it to your record." : "We can’t find an active account with that email.", values };
-  }
+/** A new 6-digit code for this person, valid for 10 minutes and 5 tries. */
+async function newCode(user: InstanceType<typeof User>) {
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   user.otpHash = sha(`${user._id}:${code}`);
   user.otpExpires = new Date(Date.now() + 10 * 60 * 1000);
   user.otpTries = 0;
   await user.save();
-  // No SMS or email service is connected yet: the code is logged, and shown on screen while developing.
-  console.info(`[sign-in code] ${user.email}: ${code}`);
+  return code;
+}
+const masked = (email: string) => email.replace(/^(.).*(@.*)$/, "$1•••$2");
+
+/**
+ * Email a one-time sign-in code (design M2). Codes by text message (SMS) are planned for later:
+ * see "Planned: SMS" in the README.
+ */
+export async function requestCode(_: AuthState, fd: FormData): Promise<AuthState> {
+  const raw = str(fd, "who").toLowerCase();
+  const values = { who: raw, mode: "email" };
+  if (!EMAIL_RE.test(raw)) return { error: "Type your full work email in the box above first.", values };
+  await connect();
+  const user = await User.findOne({ email: raw });
+  if (!user || user.status !== "active" || !user.companyId) return { error: "We can’t find an active account with that email.", values };
+  const company = await Company.findById(user.companyId).select("name initials email phone colors").lean();
+  const code = await newCode(user);
+  if (company) await companyEmail(company, user.email, "code", { first: firstName(user.name), code }, { now: true });
   const jar = await cookies();
   jar.set(OTP_COOKIE, String(user._id), { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 600 });
-  const to = mode === "phone" ? `•••• ${raw.replace(/\D/g, "").slice(-4)}` : raw.replace(/^(.).*(@.*)$/, "$1•••$2");
-  redirect(`/sign-in/code?to=${encodeURIComponent(to)}${showDev() ? `&dev=${code}` : ""}`);
+  redirect(`/sign-in/code?to=${encodeURIComponent(masked(raw))}${showDev() ? `&dev=${code}` : ""}`);
 }
 
 export async function verifyCode(_: AuthState, fd: FormData): Promise<AuthState> {
@@ -117,8 +124,9 @@ export async function forgotPassword(_: AuthState, fd: FormData): Promise<AuthSt
     user.resetToken = randomToken();
     user.resetExpires = new Date(Date.now() + 60 * 60 * 1000);
     await user.save();
-    const link = `${appUrl()}/reset-password/${user.resetToken}`;
-    console.info(`[password reset] ${email}: ${link}`);
+    const link = hrLink(`/reset-password/${user.resetToken}`);
+    const company = user.companyId ? await Company.findById(user.companyId).select("name initials email phone colors").lean() : null;
+    if (company) await companyEmail(company, email, "reset", { first: firstName(user.name), email, link }, { now: true });
     if (showDev()) devLink = link;
   }
   // Same answer whether or not the email exists, so nobody can test which emails have accounts.
