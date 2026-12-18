@@ -1,7 +1,7 @@
 // apps/owner-console/lib/billing.ts
 import "server-only";
 import type { Types } from "mongoose";
-import { Company, Invoice, Licence, nextInvoiceNumber, Plan, platformEvent, platformSettings, User } from "@workforce/db";
+import { Company, Invoice, Licence, nextInvoiceNumber, Plan, platformEvent, platformSettings, syncAllTimesheets, User } from "@workforce/db";
 import { brandOf, lagosDate, nextReportRun, PLATFORM_BRAND, queueEmail, urls, type AnyKind, type D, type Frequency } from "@workforce/email";
 import { DAY, daysLate, isOverdue, naira, total } from "./data";
 
@@ -221,5 +221,6 @@ export async function dailyRun(now = Date.now()) {
   const billing = await billingRun(now);
   const notices = await sendNotices(now);
   const reports = await runScheduledReports(now);
-  return { invoicesCreated, ...billing, notices, reportEmails: reports };
+  const timesheets = await syncAllTimesheets(new Date(now));
+  return { invoicesCreated, ...billing, notices, reportEmails: reports, timesheets };
 }

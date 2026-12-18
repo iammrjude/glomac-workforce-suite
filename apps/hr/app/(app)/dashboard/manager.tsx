@@ -1,3 +1,4 @@
+// apps/hr/app/(app)/dashboard/manager.tsx
 import Link from "next/link";
 import { CalendarDays, ClipboardCheck, Inbox, NotebookPen, Star, Users } from "lucide-react";
 import { Attendance, Employee, LeaveRequest, Logbook, Project, Review, ReviewCycle, Timesheet } from "@workforce/db";
@@ -66,11 +67,15 @@ export async function ManagerDashboard({ ctx }: { ctx: Ctx }) {
               return (
                 <li key={String(s._id)} className="flex-wrap">
                   <Who name={p?.name ?? "Staff"} sub={`Timesheet · week of ${s.weekStart} · ${s.totalHours} hours`} />
-                  <form action={decideTimesheet} className="ml-auto flex gap-2">
-                    <input type="hidden" name="id" value={String(s._id)} /><input type="hidden" name="back" value="/dashboard" />
-                    <Submit small variant="d" name="decision" value="decline" pending="…">Send back</Submit>
-                    <Submit small name="decision" value="approve" pending="…">Approve</Submit>
-                  </form>
+                  <div className="ml-auto flex gap-2">
+                    <Link href={`/timesheets?w=${s.weekStart}&fix=${s.employeeId}`} className={s.entries.some((e) => e.noClockOut) ? "btn bp h-8! px-3! text-[13px]!" : "btn bs h-8! px-3! text-[13px]!"}>{s.entries.some((e) => e.noClockOut) ? "Fix missing clock-out" : "Fix a day"}</Link>
+                    {s.entries.some((e) => e.noClockOut) ? null : (
+                      <form action={decideTimesheet}>
+                        <input type="hidden" name="id" value={String(s._id)} /><input type="hidden" name="back" value="/dashboard" />
+                        <Submit small name="decision" value="approve" pending="…">Approve</Submit>
+                      </form>
+                    )}
+                  </div>
                 </li>
               );
             })}

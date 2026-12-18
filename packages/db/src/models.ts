@@ -264,6 +264,8 @@ const attendanceSchema = new Schema({
   clockIn: Date, clockOut: Date,
   method: { type: String, enum: ["kiosk", "app", "location", "manual"], default: "kiosk" },
   late: { type: Boolean, default: false },
+  /* Set when a manager fixes a missing or wrong clock-out. */
+  editedBy: String, editedAt: Date,
 }, opts);
 attendanceSchema.index({ companyId: 1, employeeId: 1, date: 1 }, { unique: true });
 export const Attendance = mk("Attendance", attendanceSchema);
@@ -272,7 +274,7 @@ const timesheetSchema = new Schema({
   companyId: { type: ObjectId, required: true, index: true },
   employeeId: { type: ObjectId, ref: "Employee", required: true },
   weekStart: { type: String, required: true },
-  entries: { type: [{ day: String, hours: Number, projectId: { type: ObjectId, ref: "Project" }, note: String }], default: [] },
+  entries: { type: [{ day: String, hours: Number, projectId: { type: ObjectId, ref: "Project" }, note: String, noClockOut: { type: Boolean, default: false } }], default: [] },
   totalHours: { type: Number, default: 0 },
   status: { type: String, enum: ["draft", "submitted", "approved", "rejected"], default: "draft" },
   decidedBy: String,

@@ -1,9 +1,9 @@
 // apps/hr/app/(app)/approvals/actions.ts
 "use server";
 
-import { advancePayrollRun, Application, Employee, Job, LeaveRequest, notify, Offer, oid, PayrollRun, Timesheet } from "@workforce/db";
+import { advancePayrollRun, Application, Attendance, Employee, Job, LeaveRequest, notify, Offer, oid, PayrollRun, syncTimesheet, Timesheet, weekStartOf } from "@workforce/db";
 import { done, fail, log, mutCtx, str } from "@/lib/actions";
-import { idOrNull } from "@/lib/data";
+import { idOrNull, lagosDay, teamIds } from "@/lib/data";
 import { lagosDate } from "@workforce/email";
 import { companyEmail, emailOffer, firstName, hrLink, queuePayslips } from "@/lib/emails";
 
@@ -101,6 +101,12 @@ export async function decideTimesheet(fd: FormData) {
   const id = idOrNull(str(fd, "id"));
   const ts = id ? await Timesheet.findOne({ _id: id, companyId: ctx.company._id }) : null;
   if (!ts) fail(to, "That timesheet wasn’t found.");
+  if (ctx.role === "manager") {
+    const team = await teamIds(ctx);
+    if (team && !team.some((t) => String(t) === String(ts.employeeId))) fail(to, "Only this person’s manager or HR can approve.");
+  }
+  if (ts.status !== "submitted") fail(to, ts.status === "approved" ? "This timesheet is already approved." : "This week isn’t over yet.");
+  if (str(fd, "decision") === "approve" && ts.entries.some((e) => e.noClockOut)) fail(to, "Fix the missing clock-out first, then approve.");
   ts.status = str(fd, "decision") === "approve" ? "approved" : "rejected";
   ts.decidedBy = ctx.user.name;
   await ts.save();
@@ -112,9 +118,46 @@ export async function approveAllTimesheets(fd: FormData) {
   const ctx = await mutCtx(["owner", "hr", "manager"]);
   const to = back(fd, "/timesheets");
   const ids = String(fd.get("ids") ?? "").split(",").map(idOrNull).filter((x) => x !== null).map((x) => oid(x));
-  const r = await Timesheet.updateMany({ _id: { $in: ids }, companyId: ctx.company._id, status: "submitted" }, { $set: { status: "approved", decidedBy: ctx.user.name } });
-  done(to, `${r.modifiedCount} timesheet${r.modifiedCount === 1 ? "" : "s"} approved.`);
+  const team = await teamIds(ctx);
+  const base = { _id: { $in: ids }, companyId: ctx.company._id, status: "submitted" as const, ...(team ? { employeeId: { $in: team } } : {}) };
+  const r = await Timesheet.updateMany({ ...base, "entries.noClockOut": { $ne: true } }, { $set: { status: "approved", decidedBy: ctx.user.name } });
+  const left = await Timesheet.countDocuments({ ...base, "entries.noClockOut": true });
+  done(to, `${r.modifiedCount} timesheet${r.modifiedCount === 1 ? "" : "s"} approved.${left ? ` ${left} still ${left === 1 ? "has" : "have"} a missing clock-out: fix ${left === 1 ? "it" : "them"} first.` : ""}`);
 }
+
+/**
+ * Fix a day: set or correct someone's clock-out time, then rebuild their timesheet.
+ * Only the clock-out can change, never the clock-in. Every change records who made it.
+ */
+export async function fixClockOut(fd: FormData) {
+  const ctx = await mutCtx(["owner", "hr", "manager"]);
+  const to = back(fd, "/timesheets");
+  const eid = idOrNull(str(fd, "employee"));
+  const date = str(fd, "date"), time = str(fd, "time");
+  if (!eid || !/^\d{4}-\d{2}-\d{2}$/.test(date)) fail(to, "Choose the day to fix.");
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) fail(to, "Enter the time they left, like 17:00.");
+  const team = await teamIds(ctx);
+  if (team && !team.some((t) => String(t) === String(eid))) fail(to, "Only this person’s manager or HR can fix their hours.");
+  const day = await Attendance.findOne({ companyId: ctx.company._id, employeeId: eid, date });
+  if (!day?.clockIn) fail(to, "They didn’t clock in that day, so there’s nothing to fix.");
+  const sheet = await Timesheet.findOne({ companyId: ctx.company._id, employeeId: eid, weekStart: weekStartOf(date) }).select("status").lean();
+  if (sheet?.status === "approved") fail(to, "That week is already approved, so its hours are locked.");
+  /* Lagos is UTC+1 all year. */
+  const out = new Date(`${date}T${time}:00+01:00`);
+  if (+out <= +day.clockIn) fail(to, `The clock-out must be after they clocked in (${tm(day.clockIn)}).`);
+  if (+out > Date.now()) fail(to, "That time hasn’t happened yet.");
+  day.clockOut = out;
+  day.editedBy = ctx.user.name;
+  day.editedAt = new Date();
+  await day.save();
+  await syncTimesheet(ctx.company._id, eid, date, lagosDay());
+  const weekday = new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" });
+  await notify(ctx.company._id, eid, `${ctx.user.name} set your clock-out on ${weekday} to ${tm(out)}.`, "/me/clock");
+  await log(ctx, "Fixed a clock-out", `${weekday} ${date} → ${tm(out)}`);
+  done(to, `Clock-out on ${weekday} set to ${tm(out)}.`);
+}
+
+const tm = (d: Date) => d.toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Lagos" });
 
 /** Send a payroll run back to the preparer with a comment. */
 export async function sendBackPayroll(fd: FormData) {

@@ -1,3 +1,4 @@
+// apps/hr/app/(app)/approvals/page.tsx
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Briefcase, CalendarDays, Check, Clock, FileText, Inbox, TriangleAlert, Wallet } from "lucide-react";
@@ -202,10 +203,14 @@ async function Detail({ item, back, readOnly, role }: { item: Item; back: string
         <Badge tone="sky">Timesheet</Badge>
         <div className="mt-3"><Who name={p?.name ?? "Staff"} sub={`Week of ${dshort(t.weekStart)} · ${t.totalHours} hours`} size={42} /></div>
         <ul className="list mt-5">
-          {t.entries.map((e, i) => <li key={i} className="justify-between text-[14px]"><span>{e.day}{e.note ? <span className="text-muted"> · {e.note}</span> : null}</span><b className="tabular-nums">{e.hours} h</b></li>)}
+          {t.entries.map((e, i) => <li key={i} className="justify-between text-[14px]"><span>{e.day}{e.note ? <span className={e.noClockOut ? "font-semibold text-coral" : "text-muted"}> · {e.note}</span> : null}</span><b className="tabular-nums">{e.hours} h</b></li>)}
         </ul>
         {!readOnly && t.status === "submitted" ? (
-          <form action={decideTimesheet} className="mt-5 flex justify-end gap-2.5"><input type="hidden" name="id" value={String(t._id)} />{hidden}<Submit variant="d" name="decision" value="reject">Send back</Submit><Submit icon={<Check size={16} aria-hidden />} name="decision" value="approve">Approve</Submit></form>
+          <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5">
+            {t.entries.some((e) => e.noClockOut) ? <span className="mr-auto text-[13px] text-coral">Fix the missing clock-out before approving.</span> : null}
+            <Link href={`/timesheets?w=${t.weekStart}&fix=${t.employeeId}`} className="btn bs">Fix a day</Link>
+            {t.entries.some((e) => e.noClockOut) ? null : <form action={decideTimesheet}><input type="hidden" name="id" value={String(t._id)} />{hidden}<Submit icon={<Check size={16} aria-hidden />} name="decision" value="approve">Approve</Submit></form>}
+          </div>
         ) : null}
       </Card>
     );

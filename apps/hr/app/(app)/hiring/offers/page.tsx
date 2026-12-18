@@ -1,9 +1,12 @@
+// apps/hr/app/(app)/hiring/offers/page.tsx
 import type { Metadata } from "next";
+import type { Types } from "mongoose";
 import Link from "next/link";
-import { FileText } from "lucide-react";
+import { ChevronRight, FileText, Send } from "lucide-react";
 import { Application, Employee, Job, Offer } from "@workforce/db";
 import { Avatar, Badge, Card, cn, Empty, PageHead } from "@/components/ui";
 import { PrintButton, Submit } from "@/components/client";
+import { Dialog } from "@/components/dialog";
 import { naira, sp, staffLabel } from "@/lib/data";
 import { requireRole } from "@/lib/session";
 import { dlong, dshort } from "@/lib/time";
@@ -18,7 +21,9 @@ const ST: Record<string, [string, string]> = { draft: ["Awaiting owner", "gold"]
 /** F7: offers made, sent and accepted, with the letter. */
 export default async function OffersPage({ searchParams }: PageProps<"/hiring/offers">) {
   const ctx = await requireRole(["owner", "hr", "auditor"]);
-  const selId = sp((await searchParams).sel);
+  const q = await searchParams;
+  const selId = sp(q.sel), picking = sp(q.new) === "1";
+  const canOffer = ctx.role === "owner" || ctx.role === "hr";
   const offers = await Offer.find({ companyId: ctx.company._id }).sort({ updatedAt: -1 }).limit(60).lean();
   const apps = new Map((await Application.find({ _id: { $in: offers.map((o) => o.applicationId) } }).lean()).map((a) => [String(a._id), a]));
   const jobs = new Map((await Job.find({ _id: { $in: [...apps.values()].map((a) => a.jobId) } }).lean()).map((j) => [String(j._id), j]));
@@ -30,8 +35,9 @@ export default async function OffersPage({ searchParams }: PageProps<"/hiring/of
   const annual = ctx.company.leaveTypes?.find((t) => t.key === "annual")?.days ?? 20;
   return (
     <>
-      <PageHead title="Offer letters" sub="Offers made, sent and accepted" crumbs={[{ label: "Hiring" }, { label: "Offer letters" }]} actions={<Link href="/hiring/pipeline" className="btn bp">New offer</Link>} />
-      {!offers.length ? <Empty icon={FileText} title="No offers yet" text="Make an offer from a candidate’s profile once they’ve been interviewed." /> : (
+      <PageHead title="Offer letters" sub="Offers made, sent and accepted. Pick an interviewed candidate to make a new one." crumbs={[{ label: "Hiring" }, { label: "Offer letters" }]} actions={canOffer ? <Link href="/hiring/offers?new=1" scroll={false} className="btn bp"><Send size={16} aria-hidden />New offer</Link> : undefined} />
+      {canOffer && picking ? <PickCandidate companyId={ctx.company._id} close={selId ? `/hiring/offers?sel=${selId}` : "/hiring/offers"} /> : null}
+      {!offers.length ? <Empty icon={FileText} title="No offers yet" text="Press New offer and pick a candidate who has been interviewed." /> : (
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
           <Card pad={false} className={cn(selId && "max-xl:hidden")}>
             <ul>
@@ -62,7 +68,7 @@ export default async function OffersPage({ searchParams }: PageProps<"/hiring/of
                 <p className="mt-1 font-semibold">{hrName}</p><p className="text-[13px] text-muted">for {ctx.company.name}</p>
               </article>
               <div className="no-print flex flex-wrap justify-end gap-2.5">
-                <Link href={`/hiring/candidates/${sa._id}#offer`} className="btn bs">Edit</Link>
+                {canOffer && sel.status === "draft" ? <Link href={`/hiring/candidates/${sa._id}?offer=1#offer`} className="btn bs">Edit offer</Link> : <Link href={`/hiring/candidates/${sa._id}`} className="btn bs">Candidate profile</Link>}
                 <PrintButton>PDF</PrintButton>
                 {ctx.role === "owner" && sel.status === "draft" ? <form action={approveOffer}><input type="hidden" name="id" value={String(sel._id)} /><input type="hidden" name="back" value={`/hiring/offers?sel=${sel._id}`} /><Submit>Approve and send</Submit></form> : sel.status === "draft" ? <span className="btn bs" aria-disabled="true">Send once approved</span> : null}
                 {sel.status === "sent" && ctx.role !== "auditor" ? <form action={answerOffer} className="flex gap-2.5"><input type="hidden" name="id" value={String(sel._id)} /><Submit variant="d" name="answer" value="declined">They declined</Submit><Submit name="answer" value="accepted">They accepted</Submit></form> : null}
@@ -72,5 +78,40 @@ export default async function OffersPage({ searchParams }: PageProps<"/hiring/of
         </div>
       )}
     </>
+  );
+}
+
+/**
+ * "New offer": who is this offer for? Lists candidates who have been interviewed and don't have a sent offer yet.
+ * Picking one opens their offer form straight away.
+ */
+async function PickCandidate({ companyId, close }: { companyId: Types.ObjectId; close: string }) {
+  const list = await Application.find({ companyId, stage: { $in: ["interview", "offer"] } }).sort({ updatedAt: -1 }).limit(100).select("name jobId stage").lean();
+  const taken = new Set((await Offer.find({ applicationId: { $in: list.map((a) => a._id) }, status: { $in: ["sent", "accepted"] } }).select("applicationId").lean()).map((o) => String(o.applicationId)));
+  const drafts = new Set((await Offer.find({ applicationId: { $in: list.map((a) => a._id) }, status: "draft" }).select("applicationId").lean()).map((o) => String(o.applicationId)));
+  const ready = list.filter((a) => !taken.has(String(a._id)));
+  const jobs = new Map((await Job.find({ _id: { $in: ready.map((a) => a.jobId) } }).select("title").lean()).map((j) => [String(j._id), j.title]));
+  return (
+    <Dialog title="Who is this offer for?" sub="Candidates who have been interviewed. Pick one to open their offer form." close={close} icon={Send} width={520}>
+      {ready.length ? (
+        <ul className="-mx-2">
+          {ready.map((a) => (
+            <li key={String(a._id)}>
+              <Link href={`/hiring/candidates/${a._id}?offer=1#offer`} className="flex items-center gap-3 rounded-[10px] px-2 py-2.5 text-inherit no-underline hover:bg-surface">
+                <Avatar name={a.name} size={36} />
+                <span className="min-w-0 flex-1"><b className="block truncate text-[14px]">{a.name}</b><span className="block truncate text-[12.5px] text-muted">{jobs.get(String(a.jobId)) ?? "—"}</span></span>
+                {drafts.has(String(a._id)) ? <Badge tone="gold">Offer drafted</Badge> : <Badge tone={a.stage === "offer" ? "navy" : "sky"}>{a.stage === "offer" ? "Offer stage" : "Interviewed"}</Badge>}
+                <ChevronRight size={16} className="text-muted" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="text-[14px]">
+          <p className="text-muted">No one is ready for an offer yet. Move a candidate to <b>Interview</b> first, then come back here.</p>
+          <Link href="/hiring/pipeline" className="btn bs mt-4">Open the pipeline</Link>
+        </div>
+      )}
+    </Dialog>
   );
 }
