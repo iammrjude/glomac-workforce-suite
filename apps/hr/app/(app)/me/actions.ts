@@ -1,9 +1,12 @@
+// apps/hr/app/(app)/me/actions.ts
 "use server";
 
 import { Employee, LeaveRequest, notify, Notification, oid, Task, User } from "@workforce/db";
 import { hashPassword, verifyPassword } from "@workforce/db/auth";
 import { date, done, fail, log, mutCtx, str } from "@/lib/actions";
 import { idOrNull } from "@/lib/data";
+import { startSession } from "@/lib/session";
+import { passwordProblem } from "../../(auth)/actions";
 import { leaveDays } from "@/lib/holidays";
 import { balances } from "@/lib/leave";
 
@@ -117,12 +120,16 @@ export async function changePassword(fd: FormData) {
   if (!user) fail("/me/profile", "Account not found.");
   const pw = str(fd, "password");
   if (!(await verifyPassword(str(fd, "current"), user.passwordHash))) fail("/me/profile#security", "Your current password isn’t right.");
-  if (pw.length < 10) fail("/me/profile#security", "Use at least 10 characters for the new password.");
+  const problem = await passwordProblem(pw);
+  if (problem) fail("/me/profile#security", problem);
   if (pw !== str(fd, "confirm")) fail("/me/profile#security", "The two new passwords don’t match.");
   user.passwordHash = await hashPassword(pw);
+  /* Sign out every other device, then keep this one signed in with the new session version. */
+  user.sessionVersion = (user.sessionVersion ?? 0) + 1;
   await user.save();
+  await startSession({ ...ctx.session, sv: user.sessionVersion }, ctx.company.security?.sessionHours ?? 12);
   await log(ctx, "Changed password");
-  done("/me/profile", "Password changed.");
+  done("/me/profile", "Password changed. You’ve been signed out on your other devices.");
 }
 
 export async function deleteNotification(fd: FormData) {

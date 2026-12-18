@@ -1,3 +1,4 @@
+// apps/website/components/site-footer.tsx
 import Link from "next/link";
 import { Briefcase, Camera, MessageSquare, Users, Video } from "lucide-react";
 import { CONTACT } from "@/lib/site";
@@ -11,7 +12,7 @@ const SOCIAL = [
 ];
 
 const COLUMNS = [
-  { title: "Product", links: [["Features", "/features"], ["Solutions", "/solutions"], ["Pricing", "/pricing"], ["Mobile app", "/features#mobile"], ["Security", "/security"]] },
+  { title: "Product", links: [["Features", "/features"], ["Solutions", "/solutions"], ["Pricing", "/pricing"], ["On your phone", "/features#mobile"], ["Security", "/security"]] },
   { title: "Company", links: [["About Glomac", "/about"], ["Contact", "/contact"], ["Partners", "/contact?topic=partners"]] },
   { title: "Help", links: [["Help centre", "/help"], ["Book a demo", "/contact?topic=demo"], ["System status", "/help#status"]] },
   { title: "Legal", links: [["Terms", "/terms"], ["Privacy (NDPA)", "/privacy"], ["Data processing", "/dpa"]] },

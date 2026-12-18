@@ -1,11 +1,12 @@
 // apps/hr/app/(app)/approvals/actions.ts
 "use server";
 
-import { advancePayrollRun, Application, Attendance, Employee, Job, LeaveRequest, notify, Offer, oid, PayrollRun, syncTimesheet, Timesheet, weekStartOf } from "@workforce/db";
+import { advancePayrollRun, canSendBackPayroll, payrollStepRule, Application, Attendance, Employee, Job, LeaveRequest, notify, Offer, oid, PayrollRun, syncTimesheet, Timesheet, weekStartOf } from "@workforce/db";
 import { done, fail, log, mutCtx, str } from "@/lib/actions";
 import { idOrNull, lagosDay, teamIds } from "@/lib/data";
+import { payrollActor } from "@/lib/payroll-actor";
 import { lagosDate } from "@workforce/email";
-import { companyEmail, emailOffer, firstName, hrLink, queuePayslips } from "@/lib/emails";
+import { companyEmail, emailOffer, firstName, hrLink } from "@/lib/emails";
 
 const back = (fd: FormData, fallback: string) => {
   const b = str(fd, "back");
@@ -51,13 +52,18 @@ export async function decideLeave(fd: FormData) {
 
 /** Move payroll to the next step (HR check → Finance → Owner → Paid). */
 export async function advancePayroll(fd: FormData) {
-  const ctx = await mutCtx(["owner", "hr"]);
+  const ctx = await mutCtx();
   const to = back(fd, "/payroll");
-  const run = str(fd, "run");
+  const run = await PayrollRun.findOne({ _id: idOrNull(str(fd, "run")), companyId: ctx.company._id }).lean();
+  if (!run) fail(to, "That payroll run wasn’t found.");
+  /* Who may do this step: see packages/db/src/payroll-rules.ts */
+  const rule = payrollStepRule(run.status, await payrollActor(ctx, run.preparedById));
+  if (!rule.can) fail(to, rule.reason ?? rule.waiting ?? "You can’t do this step.");
+  if (run.status === "owner_approved") fail(`/payroll/${run.period}`, "Enter the bank reference on the payroll page to mark it paid.");
   try {
-    const r = await advancePayrollRun(ctx.company._id, run, ctx.user.name);
-    if (r.status === "paid") await queuePayslips(ctx.company, r);
-    done(to, r.status === "paid" ? "Payroll marked as paid. Payslips are now ready for staff." : "Payroll approved and moved to the next step.");
+    const by = rule.forFinance ? `${ctx.user.name} (for Finance: no Finance Officer)` : ctx.user.name;
+    const r = await advancePayrollRun(ctx.company._id, String(run._id), by, str(fd, "comment"));
+    done(to, r.status === "owner_approved" ? "Final approval given. The HR Officer can now pay it." : "Payroll checked and moved to the next step.");
   } catch (e) {
     if (e instanceof Error && !("digest" in e)) fail(to, e.message);
     throw e;
@@ -161,12 +167,13 @@ const tm = (d: Date) => d.toLocaleTimeString("en-GB", { hour: "numeric", minute:
 
 /** Send a payroll run back to the preparer with a comment. */
 export async function sendBackPayroll(fd: FormData) {
-  const ctx = await mutCtx(["owner", "hr"]);
+  const ctx = await mutCtx();
   const to = back(fd, "/approvals");
   const id = idOrNull(str(fd, "run"));
   const run = id ? await PayrollRun.findOne({ _id: id, companyId: ctx.company._id }) : null;
   if (!run) fail(to, "That payroll run wasn’t found.");
   if (run.status === "paid") fail(to, "This payroll has already been paid.");
+  if (!canSendBackPayroll(run.status, await payrollActor(ctx, run.preparedById))) fail(to, "You can’t send this payroll back.");
   run.status = "draft";
   run.history.push({ step: `sent back${str(fd, "comment") ? `: ${str(fd, "comment")}` : ""}`, by: ctx.user.name, at: new Date() });
   await run.save();

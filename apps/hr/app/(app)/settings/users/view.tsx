@@ -1,3 +1,4 @@
+// apps/hr/app/(app)/settings/users/view.tsx
 import { UserPlus } from "lucide-react";
 import { Employee, User } from "@workforce/db";
 import { Badge, Card, LinkBtn, Note, PageHead, Table, Who } from "@/components/ui";
@@ -7,10 +8,11 @@ import { ago } from "@/lib/time";
 import { inviteAll, updateUser } from "../actions";
 
 export const ROLE_INFO: Array<[string, string, string]> = [
-  ["owner", "Owner", "Everything, including billing and final approvals"],
-  ["hr", "HR", "Settings, users and all HR work: people, hiring, leave, payroll"],
-  ["manager", "Manager", "Their team only; no salaries"],
-  ["employee", "Employee", "Their own records, pay and leave"],
+  ["owner", "Company Owner", "Everything, including billing and final approvals"],
+  ["hr", "HR Officer", "Settings, users and all HR work: people, hiring, leave, payroll"],
+  ["manager", "Line Manager", "Their team only; no salaries"],
+  ["finance", "Finance Officer", "Their own records, plus payroll: confirms the Finance check"],
+  ["employee", "Staff Member", "Their own records, pay and leave"],
   ["intern", "Intern", "Their programme, logbook and pay"],
   ["auditor", "Auditor", "Read-only, for payroll and compliance checks"],
 ];

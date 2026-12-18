@@ -1,11 +1,12 @@
+// apps/hr/app/kiosk/actions.ts
 "use server";
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { Company, Employee } from "@workforce/db";
+import { Company, Employee, rulesOf } from "@workforce/db";
 import { randomToken, verifyPassword } from "@workforce/db/auth";
 import { log, mutCtx, str } from "@/lib/actions";
-import { clock } from "@/lib/clock";
+import { clock, photoFrom } from "@/lib/clock";
 import { idOrNull } from "@/lib/data";
 import { getKiosk, KIOSK_COOKIE, sha } from "@/lib/kiosk";
 
@@ -48,7 +49,9 @@ export async function kioskClock(fd: FormData) {
     redirect(`/kiosk/${e._id}?${e.kioskTries >= TRIES ? "locked=1" : `wrong=${TRIES - e.kioskTries}`}`);
   }
   if (e.kioskTries) { e.kioskTries = 0; await e.save(); }
-  const r = await clock(k.company._id, e._id, "kiosk", k.company.workStarts);
+  /* Kiosk photo check (Settings → Company): the photo the tablet took, or null if the camera failed. */
+  const photo = rulesOf(k.company).kioskPhoto ? photoFrom(str(fd, "photo")) : undefined;
+  const r = await clock(k.company, e._id, "kiosk", { photo });
   const q = new URLSearchParams({ id: String(e._id), kind: r.kind, at: r.at.toISOString() });
   if (r.kind === "in") q.set("diff", String(r.diff));
   if (r.kind === "out") q.set("mins", String(r.minutes));

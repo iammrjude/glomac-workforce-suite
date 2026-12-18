@@ -1,3 +1,4 @@
+// packages/db/src/services.ts
 import { Types } from "mongoose";
 import { hashPassword, randomToken } from "./auth.ts";
 import {
@@ -105,14 +106,14 @@ export async function preparePayrollRun(companyId: Types.ObjectId, period: strin
 }
 
 /** Move a payroll run to its next approval step. */
-export async function advancePayrollRun(companyId: Types.ObjectId, runId: string, by: string) {
+export async function advancePayrollRun(companyId: Types.ObjectId, runId: string, by: string, comment = "") {
   const run = await PayrollRun.findOne({ _id: oid(runId), companyId });
   if (!run) throw new Error("Payroll run not found.");
   const idx = PAYROLL_STEPS.indexOf(run.status as (typeof PAYROLL_STEPS)[number]);
   if (idx < 0 || idx >= PAYROLL_STEPS.length - 1) throw new Error("This payroll run is already paid.");
   const next = PAYROLL_STEPS[idx + 1]!;
   run.status = next;
-  run.history.push({ step: next, by, at: new Date() });
+  run.history.push({ step: comment ? `${next}: ${comment.slice(0, 200)}` : next, by, at: new Date() });
   await run.save();
   if (next === "paid") {
     await Payslip.updateMany({ runId: run._id }, { $set: { paidAt: new Date() } });

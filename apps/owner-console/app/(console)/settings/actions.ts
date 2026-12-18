@@ -94,7 +94,7 @@ export async function setMemberActive(fd: FormData) {
   if (!on) {
     if (String(u._id) === String(ctx.user._id)) fail(`/settings/team/${u._id}`, "You can’t turn off your own access.");
     if (u.consoleRole === "owner" && u.status === "active" && (await owners()) <= 1) fail(`/settings/team/${u._id}`, "Keep at least one owner.");
-    u.status = "disabled"; u.inviteToken = undefined;
+    u.status = "disabled"; u.inviteToken = undefined; u.sessionVersion = (u.sessionVersion ?? 0) + 1;
   } else {
     u.status = u.passwordHash ? "active" : "invited";
     if (!u.passwordHash) { u.inviteToken = randomBytes(24).toString("hex"); u.inviteExpires = new Date(Date.now() + 7 * DAY); }

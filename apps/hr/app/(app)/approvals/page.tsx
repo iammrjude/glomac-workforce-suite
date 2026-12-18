@@ -2,11 +2,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Briefcase, CalendarDays, Check, Clock, FileText, Inbox, TriangleAlert, Wallet } from "lucide-react";
-import { Application, Employee, Job, LeaveRequest, Offer, PayrollRun, Timesheet } from "@workforce/db";
+import { Application, canSendBackPayroll, Employee, Job, LeaveRequest, Offer, payrollStatusesFor, payrollStepRule, PayrollRun, Timesheet, WAITING_STEPS } from "@workforce/db";
+import { canSeePayroll, payrollActor } from "@/lib/payroll-actor";
 import { Badge, Card, cn, Empty, LinkBtn, PageHead, Tabs, Who } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { StepLine } from "@/components/charts";
-import { getCtx } from "@/lib/session";
+import { getCtx, isStaffLike } from "@/lib/session";
 import { naira, nairaShort, nowMs, sp, teamIds } from "@/lib/data";
 import { ago, cap, dshort, period, range } from "@/lib/time";
 import { advancePayroll, approveJob, approveOffer, decideLeave, decideTimesheet, sendBackPayroll } from "./actions";
@@ -28,13 +29,16 @@ export default async function ApprovalsPage({ searchParams }: PageProps<"/approv
   const inTeam = team ? { employeeId: { $in: team.filter((t) => String(t) !== String(ctx.employee?._id)) } } : {};
   const since = new Date(nowMs() - 45 * 864e5);
   const items: Item[] = [];
+  /* Payroll waiting for this person: see packages/db/src/payroll-rules.ts */
+  const seesPayroll = canSeePayroll(ctx);
+  const payrollWaiting = seesPayroll ? (ctx.role === "auditor" ? [...WAITING_STEPS] : payrollStatusesFor(await payrollActor(ctx))) : [];
 
   if (tab === "waiting" || tab === "done") {
     const waiting = tab === "waiting";
     const [leaves, sheets, runs, offers, jobs] = await Promise.all([
-      ctx.role === "employee" || ctx.role === "intern" ? [] : LeaveRequest.find({ companyId: cid, ...inTeam, ...(waiting ? { status: "pending" } : { status: { $in: ["approved", "rejected"] }, decidedAt: { $gte: since } }) }).sort({ createdAt: -1 }).limit(40).lean(),
-      ctx.role === "employee" || ctx.role === "intern" ? [] : Timesheet.find({ companyId: cid, ...inTeam, ...(waiting ? { status: "submitted" } : { status: { $in: ["approved", "rejected"] }, updatedAt: { $gte: since } }) }).sort({ updatedAt: -1 }).limit(40).lean(),
-      isHr ? PayrollRun.find({ companyId: cid, ...(waiting ? { status: ctx.role === "owner" ? "finance_checked" : { $in: ["draft", "hr_checked", "owner_approved"] }, headcount: { $gt: 0 } } : { status: "paid", updatedAt: { $gte: since } }) }).sort({ period: -1 }).lean() : [],
+      isStaffLike(ctx.role) ? [] : LeaveRequest.find({ companyId: cid, ...inTeam, ...(waiting ? { status: "pending" } : { status: { $in: ["approved", "rejected"] }, decidedAt: { $gte: since } }) }).sort({ createdAt: -1 }).limit(40).lean(),
+      isStaffLike(ctx.role) ? [] : Timesheet.find({ companyId: cid, ...inTeam, ...(waiting ? { status: "submitted" } : { status: { $in: ["approved", "rejected"] }, updatedAt: { $gte: since } }) }).sort({ updatedAt: -1 }).limit(40).lean(),
+      seesPayroll ? PayrollRun.find({ companyId: cid, ...(waiting ? { status: { $in: payrollWaiting }, headcount: { $gt: 0 } } : { status: "paid", updatedAt: { $gte: since } }) }).sort({ period: -1 }).lean() : [],
       isHr ? Offer.find({ companyId: cid, ...(waiting ? { status: "draft" } : { status: { $in: ["sent", "accepted", "declined"] }, updatedAt: { $gte: since } }) }).sort({ updatedAt: -1 }).lean() : [],
       isHr ? Job.find({ companyId: cid, ...(waiting ? { status: "draft" } : { status: "open", updatedAt: { $gte: since } }) }).sort({ updatedAt: -1 }).lean() : [],
     ]);
@@ -116,7 +120,10 @@ async function Detail({ item, back, readOnly, role }: { item: Item; back: string
     const idx = ["draft", "hr_checked", "finance_checked", "owner_approved", "paid"].indexOf(run.status);
     const prev = await PayrollRun.findOne({ companyId: run.companyId, period: { $lt: run.period } }).sort({ period: -1 }).lean();
     const diff = prev ? run.net - prev.net : 0;
-    const nextLabel = run.status === "draft" ? "Mark as HR checked" : run.status === "hr_checked" ? "Approve for Finance" : run.status === "finance_checked" ? "Approve and sign off" : "Mark as paid";
+    const ctx = await getCtx();
+    const actor = await payrollActor(ctx, run.preparedById);
+    const rule = payrollStepRule(run.status, actor);
+    const nextLabel = rule.label;
     return (
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -130,13 +137,15 @@ async function Detail({ item, back, readOnly, role }: { item: Item; back: string
           ))}
         </dl>
         {prev && diff !== 0 ? <div className="note mt-4"><TriangleAlert size={16} aria-hidden className="mt-0.5 flex-none" />Net pay is {naira(Math.abs(diff))} {diff > 0 ? "higher" : "lower"} than {period(prev.period).split(" ")[0]}.</div> : null}
-        {!readOnly && role !== "auditor" ? (
+        {!readOnly && role !== "auditor" && run.status === "owner_approved" ? <p className="mt-4 text-[13.5px]"><Link href={`/payroll/${run.period}`} className="font-semibold">Open the payroll</Link> to enter the bank reference and mark it paid.</p> : null}
+        {!readOnly && role !== "auditor" && run.status !== "owner_approved" && (rule.can || canSendBackPayroll(run.status, actor)) ? (
           <form className="mt-4 flex flex-col gap-3">
+            {rule.reason ? <p className="text-[13px] text-coral">{rule.reason}</p> : null}
             <input type="hidden" name="run" value={String(run._id)} />{hidden}
             <div className="field"><label htmlFor="pc">Comment</label><textarea id="pc" name="comment" rows={3} className="inp" placeholder="Optional — visible to everyone in the chain" /></div>
             <div className="flex flex-wrap justify-end gap-2.5">
-              {run.status !== "draft" ? <Submit variant="d" formAction={sendBackPayroll}>Send back</Submit> : null}
-              <Submit icon={<Check size={16} aria-hidden />} formAction={advancePayroll}>{nextLabel}</Submit>
+              {canSendBackPayroll(run.status, actor) ? <Submit variant="d" formAction={sendBackPayroll}>Send back</Submit> : null}
+              {rule.can ? <Submit icon={<Check size={16} aria-hidden />} formAction={advancePayroll}>{nextLabel}</Submit> : null}
             </div>
           </form>
         ) : null}

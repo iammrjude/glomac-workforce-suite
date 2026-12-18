@@ -1,7 +1,10 @@
+// apps/hr/components/shell/app-shell.tsx
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { Bell, Clock, Lock, LogOut, Search } from "lucide-react";
-import { Conversation, Invoice, LeaveRequest, Message, Notification, PayrollRun, Task } from "@workforce/db";
+import { Conversation, Invoice, LeaveRequest, Message, Notification, payrollStatusesFor, PayrollRun, Task } from "@workforce/db";
+import { payrollActor } from "@/lib/payroll-actor";
+import { homeFor } from "@/lib/session";
 import { initials } from "@workforce/ui";
 import { navFor, tabsFor } from "@/lib/nav";
 import { ROLE_LABEL, type Ctx } from "@/lib/session";
@@ -17,8 +20,9 @@ async function countsFor(ctx: Ctx): Promise<Counts> {
       : ctx.role === "manager" && eid
         ? LeaveRequest.countDocuments({ companyId: cid, status: "pending" }) // filtered to the team on the approvals page
         : Promise.resolve(0),
-    ctx.role === "owner" ? PayrollRun.countDocuments({ companyId: cid, status: "finance_checked" })
-      : ctx.role === "hr" ? PayrollRun.countDocuments({ companyId: cid, status: "draft" }) : Promise.resolve(0),
+    /* Payroll runs waiting for this person (Company Owner, deputies, HR Officer, Finance Officer): see payroll-rules.ts */
+    ctx.role === "auditor" ? Promise.resolve(0)
+      : payrollActor(ctx).then((a) => { const st = payrollStatusesFor(a); return st.length ? PayrollRun.countDocuments({ companyId: cid, status: { $in: st }, headcount: { $gt: 0 } }) : 0; }),
     eid ? Task.countDocuments({ companyId: cid, employeeId: eid, done: false }) : Promise.resolve(0),
     eid ? Notification.countDocuments({ companyId: cid, employeeId: eid, read: false }) : Promise.resolve(0),
     eid ? Conversation.find({ companyId: cid, participants: eid }).select("_id").lean() : Promise.resolve([]),
@@ -82,7 +86,7 @@ export async function AppShell({ ctx, children }: { ctx: Ctx; children: ReactNod
   const groups = navFor(ctx.role, c.modules ?? []);
   const counts = await countsFor(ctx);
   const name = ctx.employee?.name ?? ctx.user.name;
-  const title = ctx.role === "employee" || ctx.role === "intern" || ctx.role === "manager"
+  const title = ctx.role === "employee" || ctx.role === "intern" || ctx.role === "finance" || ctx.role === "manager"
     ? ctx.employee?.jobTitle || ROLE_LABEL[ctx.role]!
     : ctx.role === "owner" ? `${ctx.employee?.jobTitle ? `${ctx.employee.jobTitle} · ` : ""}Owner` : ROLE_LABEL[ctx.role]!;
   const brand = { "--brand": c.colors?.primary ?? "#14213d", "--brand-accent": c.colors?.accent ?? "#1f7a70", "--brand-highlight": c.colors?.highlight ?? "#e9b949" } as CSSProperties;
@@ -92,7 +96,7 @@ export async function AppShell({ ctx, children }: { ctx: Ctx; children: ReactNod
     <div style={brand} className="min-h-full bg-surface md:flex">
       {/* Sidebar: icons only on tablets, full on laptops and desktops */}
       <aside className="sticky top-0 hidden h-screen w-19 shrink-0 flex-col gap-3.5 overflow-y-auto bg-brand px-3 py-4.5 text-[#c9d2e3] md:flex xl:w-64 xl:px-3.5">
-        <Link href={ctx.role === "employee" || ctx.role === "intern" ? "/me" : "/dashboard"} className="flex items-center justify-center gap-2.75 px-0 py-1 no-underline xl:justify-start xl:px-2">
+        <Link href={homeFor(ctx.role)} className="flex items-center justify-center gap-2.75 px-0 py-1 no-underline xl:justify-start xl:px-2">
           <span className="grid size-9.5 shrink-0 place-items-center rounded-[10px] bg-brand-highlight font-display text-[15px] font-extrabold text-brand">{c.initials}</span>
           <span className="hidden min-w-0 xl:block">
             <span className="block truncate font-display text-[15px] font-bold text-white">{c.name}</span>
@@ -116,7 +120,7 @@ export async function AppShell({ ctx, children }: { ctx: Ctx; children: ReactNod
           <div className="md:hidden">
             <MobileMenu groups={groups} counts={counts} company={{ name: c.name, initials: c.initials }} person={{ name, title, initials: initials(name) }} />
           </div>
-          <Link href={ctx.role === "employee" || ctx.role === "intern" ? "/me" : "/dashboard"} className="flex min-w-0 items-center gap-2.5 no-underline md:hidden">
+          <Link href={homeFor(ctx.role)} className="flex min-w-0 items-center gap-2.5 no-underline md:hidden">
             <span className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-brand-highlight font-display text-[13px] font-extrabold text-brand">{c.initials}</span>
             <b className="truncate font-display text-[15px] text-navy">{c.name}</b>
           </Link>

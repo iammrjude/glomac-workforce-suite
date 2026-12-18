@@ -13,7 +13,7 @@ const SECTIONS: Array<{ id: string; eyebrow: string; title: string; items: strin
   { id: "interns", eyebrow: "Interns and NYSC", title: "Made for Nigeria’s training schemes", Icon: GraduationCap, tone: "bg-coral-50 text-[#a23f22]",
     items: ["SIWES cohorts, NYSC batches, graduate trainees", "Mentors and weekly logbooks", "Secure sign-off links for school supervisors", "Stipends paid with payroll", "Certificates on completion"] },
   { id: "leave", eyebrow: "Time and leave", title: "Know who is in, and who is away", Icon: CalendarDays, tone: "bg-green-50 text-green-700",
-    items: ["Leave from the app, approved in two taps", "Kiosk clock-in with PIN and photo check", "Clock in by location on a phone", "Team calendar with clash warnings", "USSD for staff without smartphones"] },
+    items: ["Leave from the app, approved in two taps", "Kiosk clock-in with PIN and photo check", "Clock in by location on a phone", "Team calendar with clash warnings"] },
 ];
 
 const EXTRAS: Array<{ title: string; text: string; Icon: LucideIcon }> = [

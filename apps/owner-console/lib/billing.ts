@@ -2,20 +2,15 @@
 import "server-only";
 import type { Types } from "mongoose";
 import { Company, Invoice, Licence, nextInvoiceNumber, Plan, platformEvent, platformSettings, syncAllTimesheets, User } from "@workforce/db";
-import { brandOf, lagosDate, nextReportRun, PLATFORM_BRAND, queueEmail, urls, type AnyKind, type D, type Frequency } from "@workforce/email";
+import { brandOf, emailReceipt, lagosDate, nextReportRun, ownerOf, PLATFORM_BRAND, queueEmail, urls, type AnyKind, type D, type Frequency } from "@workforce/email";
 import { DAY, daysLate, isOverdue, naira, total } from "./data";
 
 const first = (name?: string | null) => (name ?? "").trim().split(/\s+/)[0] || "there";
 const hr = (path: string) => `${urls.hr()}${path}`;
 const invoiceLink = (number: string) => hr(`/settings/billing/invoices/${number}`);
 
-/** A company's owner, who gets billing emails (falls back to the company's own email). */
-export async function ownerOf(companyId: Types.ObjectId | string) {
-  const u = await User.findOne({ companyId, role: "owner", status: { $in: ["active", "invited"] } }).sort({ status: 1, createdAt: 1 }).select("email name").lean();
-  if (u?.email) return { email: u.email, name: u.name };
-  const c = await Company.findById(companyId).select("email name").lean();
-  return c?.email ? { email: c.email, name: c.name } : null;
-}
+/** A company's owner, who gets billing emails. Shared with Paystack payments (packages/email/src/billing.ts). */
+export { ownerOf };
 
 /** Send (now) or queue a Workforce Suite email to a company's owner. */
 async function toOwner(companyId: Types.ObjectId | string, kind: AnyKind, data: D, opts: { now?: boolean; dedupeKey?: string } = {}) {
@@ -46,14 +41,8 @@ export async function emailInvoice(inv: InstanceType<typeof Invoice>, now = fals
   }, { now, dedupeKey: `invoice:${inv.number}` });
 }
 
-/** "Payment received" email. */
-export async function emailReceipt(inv: InstanceType<typeof Invoice>) {
-  const c = await Company.findById(inv.companyId).select("name").lean();
-  const method = { card: "Card", transfer: "Bank transfer", ussd: "USSD" }[inv.method ?? ""] ?? (inv.method || "");
-  return toOwner(inv.companyId, "receipt", {
-    company: c?.name ?? "your company", number: inv.number, amount: naira(total(inv)), date: inv.paidAt ? lagosDate(inv.paidAt, true) : "", method, reference: inv.reference ?? "", link: invoiceLink(inv.number),
-  }, { now: true, dedupeKey: `receipt:${inv.number}` });
-}
+/** "Payment received" email (shared with Paystack payments). */
+export { emailReceipt };
 
 const midnight = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
 const addMonths = (d: Date, n: number) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, d.getUTCDate()));

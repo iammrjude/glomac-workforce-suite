@@ -1,6 +1,8 @@
+// apps/hr/app/(auth)/reset-password/[token]/page.tsx
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Company, connect, User } from "@workforce/db";
+import { hashToken } from "@workforce/db/auth";
 import { AuthFrame } from "@/components/auth-frame";
 import { ResetForm } from "../../forms";
 
@@ -12,7 +14,7 @@ export const metadata: Metadata = { title: "Choose a new password" };
 export default async function ResetPage({ params }: PageProps<"/reset-password/[token]">) {
   const { token } = await params;
   await connect();
-  const user = await User.findOne({ resetToken: token, resetExpires: { $gt: new Date() } }).lean();
+  const user = await User.findOne({ resetToken: { $in: [hashToken(token), token] }, resetExpires: { $gt: new Date() } }).lean();
   const company = user?.companyId ? await Company.findById(user.companyId).select("name initials colors").lean() : null;
   return (
     <AuthFrame company={company}>

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { Lead, platformSettings } from "@workforce/db";
 import { calendarInvite, fromAddress, lagosDateTime, PLATFORM_BRAND, queueEmail } from "@workforce/email";
 import { EMAIL_RE, db, str } from "@/lib/db";
+import { spamProblem } from "@/lib/spam";
 
 export type ContactState = { error?: string; values?: Record<string, string> };
 
@@ -14,6 +15,8 @@ export async function bookDemo(_prev: ContactState, fd: FormData): Promise<Conta
   if (!EMAIL_RE.test(values.email ?? "")) return { error: "Please enter a valid work email.", values };
   if (!values.slot) return { error: "Please pick a time for the call.", values };
   await db();
+  const spam = await spamProblem(fd, "demo");
+  if (spam) return { error: spam, values };
   const lead = await Lead.create({ name: values.name, email: values.email!.toLowerCase(), phone: values.phone, company: values.company, message: [values.topic, values.message].filter(Boolean).join(" — "), kind: "demo", preferredDate: values.slot });
   // W10: email a calendar invite. DEMO_MEETING_URL (optional) is your Google Meet or Zoom link for demos.
   // slotAt is the exact time of the chosen slot; it must be in the next few weeks

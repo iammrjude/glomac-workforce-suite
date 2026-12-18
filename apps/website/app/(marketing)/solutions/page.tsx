@@ -1,3 +1,4 @@
+// apps/website/app/(marketing)/solutions/page.tsx
 import type { Metadata } from "next";
 import { Building2, Factory, GraduationCap, HardHat, Landmark, School, ShoppingBag, Stethoscope, type LucideIcon } from "lucide-react";
 import { ButtonLink, PageHero, Wrap } from "@/components/ui";
@@ -6,7 +7,7 @@ export const metadata: Metadata = { title: "Solutions" };
 
 const INDUSTRIES: Array<{ title: string; text: string; Icon: LucideIcon; tone: string }> = [
   { title: "Construction and engineering", text: "Site kiosks for daily-paid crews, HSE training records, casual pay by the day, and IT students on site with signed logbooks.", Icon: HardHat, tone: "bg-gold-50 text-gold-800" },
-  { title: "Banks and financial services", text: "Approval chains, auditor access, single sign-on, strict salary visibility, and self-hosting on your own servers.", Icon: Landmark, tone: "bg-navy-50 text-navy-700" },
+  { title: "Banks and financial services", text: "Clear approval steps, auditor access, a separate Finance Officer for payroll, and strict salary visibility.", Icon: Landmark, tone: "bg-navy-50 text-navy-700" },
   { title: "Schools", text: "Teaching and support staff, term-time contracts, NYSC corps members and leave around the school calendar.", Icon: School, tone: "bg-teal-50 text-teal" },
   { title: "Hospitals and clinics", text: "Shift staff, professional licence expiry reminders, mandatory training and multiple branches.", Icon: Stethoscope, tone: "bg-coral-50 text-[#a23f22]" },
   { title: "Manufacturing and FMCG", text: "Factory clock-in, overtime, apprentices, and large casual workforces that count as half.", Icon: Factory, tone: "bg-green-50 text-green-700" },

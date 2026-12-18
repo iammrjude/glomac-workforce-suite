@@ -1,3 +1,4 @@
+// apps/website/app/[company]/careers/apply-form.tsx
 "use client";
 
 import { useActionState } from "react";
@@ -5,6 +6,7 @@ import { CheckBox, Field, FileField, Select, TextArea } from "@/components/form"
 import { SubmitButton } from "@/components/submit-button";
 import { Note } from "@/components/ui";
 import { apply, type ApplyState } from "./actions";
+import { SpamGuard } from "@/components/spam-guard";
 
 type Props = { slug: string; jobId: string; companyName: string; departments?: string[]; durationMonths?: number };
 
@@ -13,6 +15,7 @@ export function JobApplyForm({ slug, jobId, companyName }: Props) {
   const v = state.values ?? {};
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
+      <SpamGuard />
       {state.error ? <Note tone="coral">{state.error}</Note> : null}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Full name" name="name" required placeholder="Your full name" autoComplete="name" defaultValue={v.name} />
@@ -37,6 +40,7 @@ export function InternshipApplyForm({ slug, jobId, companyName, departments = []
   const h3 = "font-display text-lg font-bold text-navy";
   return (
     <form action={action} className="flex flex-col gap-5" noValidate>
+      <SpamGuard />
       {state.error ? <Note tone="coral">{state.error}</Note> : null}
       <fieldset className="flex flex-col gap-4"><legend className={h3}>About you</legend>
         <div className="grid gap-4 sm:grid-cols-2">

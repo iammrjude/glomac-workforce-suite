@@ -29,7 +29,8 @@ export function dayHours(clockIn: Date, clockOut: Date): number {
   return h > 0 ? Math.round(h * 4) / 4 : 0;
 }
 
-export const overtime = (totalHours: number) => Math.max(0, totalHours - OVERTIME_AFTER);
+/** Overtime hours in a week. `after` is the company's rule (Settings → Company), 40 hours by default. */
+export const overtime = (totalHours: number, after = OVERTIME_AFTER) => Math.max(0, totalHours - after);
 
 export type ClockRow = { date: string; clockIn?: Date | null; clockOut?: Date | null };
 export type WeekEntry = { day: string; hours: number; note: string; noClockOut: boolean };

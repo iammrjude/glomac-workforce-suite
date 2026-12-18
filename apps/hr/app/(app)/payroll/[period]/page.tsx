@@ -1,13 +1,15 @@
+// apps/hr/app/(app)/payroll/[period]/page.tsx
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Check, CircleCheck, Download, FileText, Lock, TriangleAlert } from "lucide-react";
-import { Employee, Payslip, PayrollRun } from "@workforce/db";
+import { canSendBackPayroll, Employee, payrollStepRule, Payslip, PayrollRun } from "@workforce/db";
 import { Badge, Card, cn, Kpi, KpiGrid, PageHead, Table, Who } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { naira, nairaShort, staffLabel } from "@/lib/data";
 import { remittances, STEPS } from "@/lib/payroll";
-import { requireRole } from "@/lib/session";
+import { getCtx } from "@/lib/session";
+import { canSeePayroll, payrollActor } from "@/lib/payroll-actor";
 import { dlong, dshort, period, tshort } from "@/lib/time";
 import { advancePayroll, sendBackPayroll } from "../../approvals/actions";
 import { markFiled, markPaid } from "../actions";
@@ -17,7 +19,8 @@ export const metadata: Metadata = { title: "Payroll run" };
 
 /** G6 (being approved), N1 (approved, ready to pay) and N2 (paid and locked). */
 export default async function PayrollRunPage({ params }: PageProps<"/payroll/[period]">) {
-  const ctx = await requireRole(["owner", "hr", "auditor"]);
+  const ctx = await getCtx();
+  if (!canSeePayroll(ctx)) redirect("/no-access");
   const { period: p } = await params;
   if (!/^\d{4}-\d{2}$/.test(p)) notFound();
   const run = await PayrollRun.findOne({ companyId: ctx.company._id, period: p }).lean();
@@ -29,14 +32,17 @@ export default async function PayrollRunPage({ params }: PageProps<"/payroll/[pe
   const changes = slips.filter((s) => { const was = prevSlips.get(String(s.employeeId)); return was === undefined || Math.abs((s.gross ?? 0) - was) > 1; }).map((s) => { const was = prevSlips.get(String(s.employeeId)); const n = people.get(String(s.employeeId))?.name ?? "Someone"; return was === undefined ? `${n} is new on this payroll` : `${n}’s gross pay is ${(((s.gross ?? 0) - was) / was * 100).toFixed(0)}% ${(s.gross ?? 0) > was ? "higher" : "lower"} than last month`; });
   const noBank = slips.filter((s) => !people.get(String(s.employeeId))?.bankName).map((s) => people.get(String(s.employeeId))?.name);
   const idx = STEPS.findIndex((s) => s.key === run.status);
-  const when = (step: string) => run.history.filter((h) => h.step === step).pop();
+  const when = (step: string) => run.history.filter((h) => h.step === step || h.step?.startsWith(`${step}:`)).pop();
   const nhf = slips.reduce((a, s) => a + (s.nhf ?? 0), 0);
   const wht = slips.reduce((a, s) => a + (s.wht ?? 0), 0);
   const rem = remittances(p, run, nhf, ctx.company.state ?? "Lagos");
   const canAct = ctx.role === "owner" || ctx.role === "hr";
-  const ownerStep = run.status === "finance_checked";
-  const mayAdvance = canAct && run.status !== "owner_approved" && run.status !== "paid" && (!ownerStep || ctx.role === "owner");
-  const next = run.status === "draft" ? "Send for HR check" : run.status === "hr_checked" ? "Approve for Finance" : "Approve and sign off";
+  /* Who may do the next step: see packages/db/src/payroll-rules.ts */
+  const actor = await payrollActor(ctx, run.preparedById);
+  const rule = payrollStepRule(run.status, actor);
+  const mayAdvance = rule.can && run.status !== "owner_approved" && run.status !== "paid";
+  const mayBack = canSendBackPayroll(run.status, actor);
+  const next = rule.label;
   const approver = when("owner_approved");
   const sub = run.status === "paid" ? `Paid on ${dlong(run.paidAt ?? run.payDate)}${run.bankRef ? ` · bank reference ${run.bankRef}` : ""}` : run.status === "owner_approved" ? `Approved by ${approver?.by ?? "the owner"} ${approver?.at ? `on ${dshort(approver.at)} at ${tshort(approver.at)}` : ""} · ready to pay` : `Pay date ${dlong(run.payDate)} · ${run.headcount} people`;
   const file = (kind: string) => `/api/export/payroll/${p}?kind=${kind}`;
@@ -103,9 +109,9 @@ export default async function PayrollRunPage({ params }: PageProps<"/payroll/[pe
         <form className="card flex flex-col gap-3 md:flex-row md:items-end">
           <input type="hidden" name="run" value={String(run._id)} /><input type="hidden" name="back" value={`/payroll/${p}`} />
           <div className="field flex-1"><label htmlFor="comment">Comment</label><input id="comment" name="comment" className="inp" placeholder="Optional — visible to everyone in the chain" /></div>
-          <div className="flex gap-2.5">{run.status !== "draft" ? <Submit variant="d" formAction={sendBackPayroll}>Send back</Submit> : null}<Submit icon={<Check size={16} aria-hidden />} formAction={advancePayroll}>{next}</Submit></div>
+          <div className="flex gap-2.5">{mayBack ? <Submit variant="d" formAction={sendBackPayroll}>Send back</Submit> : null}<Submit icon={<Check size={16} aria-hidden />} formAction={advancePayroll}>{next}</Submit></div>
         </form>
-      ) : run.status === "finance_checked" && ctx.role === "hr" ? <p className="text-[13px] text-muted">Waiting for the owner’s sign-off.</p> : null}
+      ) : run.status !== "paid" && run.status !== "owner_approved" ? <p className="text-[13px] text-muted">{rule.reason ?? rule.waiting}</p> : null}
 
       {run.status === "paid" ? (
         <Card title="Statutory remittances" pad={false}>

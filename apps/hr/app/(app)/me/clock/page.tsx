@@ -1,8 +1,10 @@
+// apps/hr/app/(app)/me/clock/page.tsx
 import type { Metadata } from "next";
 import { Clock, LogIn, LogOut, MapPin } from "lucide-react";
-import { Attendance } from "@workforce/db";
+import { Attendance, rulesOf } from "@workforce/db";
 import { Card, cn, Empty, PageHead } from "@/components/ui";
 import { Submit } from "@/components/client";
+import { LocationSubmit } from "@/components/clock-capture";
 import { hm, lagosMinutes, week } from "@/lib/clock";
 import { lagosDay } from "@/lib/data";
 import { getCtx } from "@/lib/session";
@@ -22,7 +24,9 @@ export default async function ClockPage() {
   const [today, w] = await Promise.all([Attendance.findOne({ companyId: ctx.company._id, employeeId: e._id, date: lagosDay() }).lean(), week(ctx.company._id, e._id)]);
   const now = new Date();
   const [sh, sm] = (ctx.company.workStarts || "08:00").split(":").map(Number);
-  const late = lagosMinutes(now) - ((sh ?? 8) * 60 + (sm ?? 0)) > 15;
+  const late = lagosMinutes(now) - ((sh ?? 8) * 60 + (sm ?? 0)) > rulesOf(ctx.company).lateAfterMinutes;
+  /* Location check: on when the company has set branch locations and this person can't clock in from anywhere. */
+  const checkHere = (ctx.company.branchGeo ?? []).some((b) => typeof b.lat === "number" && typeof b.lng === "number") && !e.clockAnywhere;
   const state = !today?.clockIn ? "in" : !today.clockOut ? "out" : "done";
   const so = today?.clockIn ? Math.round(((today.clockOut ? +today.clockOut : +now) - +today.clockIn) / 6e4) : 0;
   const byDay = new Map(w.rows.map((r) => [r.date, r]));
@@ -36,9 +40,11 @@ export default async function ClockPage() {
           {state === "in" ? <p className={cn("rounded-full px-3 py-1 text-[13px] font-semibold", late ? "bg-coral-50 text-coral" : "bg-teal-50 text-teal")}>{late ? "Late" : "On time"}</p> : null}
           {today?.clockIn ? <p className="text-[14px] text-[#3a4456]">Clocked in at <b>{tshort(today.clockIn)}</b>{today.clockOut ? <> · out at <b>{tshort(today.clockOut)}</b></> : null} · {hm(so)}{today.clockOut ? "" : " so far"}</p> : null}
           {state !== "done" ? (
-            <form action={clockMe} className="w-full"><Submit className="h-14 w-full text-[16px]" variant={state === "out" ? "s" : "p"} icon={state === "in" ? <LogIn size={18} aria-hidden /> : <LogOut size={18} aria-hidden />} pending="Saving…">{state === "in" ? "Clock in now" : "Clock out now"}</Submit></form>
+            <form action={clockMe} className="flex w-full flex-col gap-2">{checkHere
+              ? <LocationSubmit className="h-14 w-full text-[16px]">{state === "in" ? "Clock in now" : "Clock out now"}</LocationSubmit>
+              : <Submit className="h-14 w-full text-[16px]" variant={state === "out" ? "s" : "p"} icon={state === "in" ? <LogIn size={18} aria-hidden /> : <LogOut size={18} aria-hidden />} pending="Saving…">{state === "in" ? "Clock in now" : "Clock out now"}</Submit>}</form>
           ) : <p className="text-[14px] text-muted">You’ve clocked in and out today. See you tomorrow.</p>}
-          <p className="flex items-center gap-1.5 text-[12.5px] text-muted"><MapPin size={14} aria-hidden />Your location isn’t recorded. Site staff can also clock in on the kiosk tablet.</p>
+          <p className="flex items-center gap-1.5 text-[12.5px] text-muted"><MapPin size={14} aria-hidden />{checkHere ? "Your phone shares its location when you clock in, to check you’re at work. Only HR and your manager see it." : "Your location isn’t recorded. Site staff can also clock in on the kiosk tablet."}</p>
         </div>
       </Card>
       <Card title="This week" sub={`${w.days} day${w.days === 1 ? "" : "s"} · ${w.hours} h`}>

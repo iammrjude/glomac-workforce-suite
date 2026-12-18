@@ -1,3 +1,4 @@
+// apps/hr/app/(app)/settings/billing/page.tsx
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight, FileText } from "lucide-react";
@@ -6,6 +7,9 @@ import { Badge, Bar, Card, LinkBtn, Note, PageHead, Table } from "@/components/u
 import { naira } from "@/lib/data";
 import { HALF_SEAT, seatUsage } from "@/lib/metrics";
 import { requireRole } from "@/lib/session";
+import { Submit } from "@/components/client";
+import { paystackReady } from "@/lib/paystack";
+import { payInvoice } from "./actions";
 import { dlong, invoicePeriod } from "@/lib/time";
 
 export const instant = false;
@@ -24,6 +28,7 @@ export default async function BillingPage() {
   const next = plans.find((p) => p.priceMonthly > (plan?.priceMonthly ?? 0) && p.minPeople > (plan?.minPeople ?? -1));
   const left = Math.max(0, use.max - use.seats);
   const due = invoices.filter((i) => i.status !== "paid");
+  const online = paystackReady();
   return (
     <>
       <PageHead title="Plan and billing" sub={`${c.name} · billed ${yearly ? "yearly" : "monthly"} by Glomac`} crumbs={[{ label: "Settings" }]} actions={<>{!yearly && plan && plan.priceMonthly > 0 ? <LinkBtn href={`/settings/billing/checkout?plan=${plan.key}&period=yearly`}>Switch to yearly · save 2 months</LinkBtn> : null}{next ? <LinkBtn variant="p" icon={ArrowUpRight} href={`/settings/billing/checkout?plan=${next.key}`}>Upgrade plan</LinkBtn> : null}</>} />
@@ -59,12 +64,13 @@ export default async function BillingPage() {
           cols={[{ label: "Invoice" }, { label: "Date", hide: "md" }, { label: "Item", hide: "md" }, { label: "Amount", num: true }, { label: "Status" }, { label: "" }]}
           rows={invoices.map((i) => {
             const st = <Badge tone={i.status === "paid" ? "green" : i.status === "overdue" ? "coral" : "gold"}>{i.status === "paid" ? "Paid" : i.status === "overdue" ? "Overdue" : "Due"}</Badge>;
+            const pay = online && i.status !== "paid" && !i.void ? <form key="p" action={payInvoice}><input type="hidden" name="number" value={i.number} /><Submit small pending="Opening…">Pay now</Submit></form> : null;
             const item = `${plans.find((p) => p.key === i.planKey)?.name ?? i.planKey} plan · ${invoicePeriod(i.period)}`;
-            return { key: i.number, href: `/settings/billing/invoices/${i.number}`, cells: [<span key="n" className="inline-flex items-center gap-2 font-semibold"><FileText size={15} className="text-muted" aria-hidden />{i.number}</span>, i.issuedAt ? dlong(i.issuedAt) : "", item, naira((i.amount ?? 0) + (i.vat ?? 0)), st, null], phone: { title: i.number, sub: `${item} · ${naira((i.amount ?? 0) + (i.vat ?? 0))}`, right: st } };
+            return { key: i.number, href: `/settings/billing/invoices/${i.number}`, cells: [<span key="n" className="inline-flex items-center gap-2 font-semibold"><FileText size={15} className="text-muted" aria-hidden />{i.number}</span>, i.issuedAt ? dlong(i.issuedAt) : "", item, naira((i.amount ?? 0) + (i.vat ?? 0)), st, pay], phone: { title: i.number, sub: `${item} · ${naira((i.amount ?? 0) + (i.vat ?? 0))}`, right: st, meta: pay ?? undefined } };
           })}
         />
       </Card>
-      <p className="text-[12.5px] text-muted">Card payments through Paystack aren’t connected yet. Pay invoices by bank transfer; the Glomac team sends the account details with each invoice and marks it paid when the money arrives.</p>
+      <p className="text-[12.5px] text-muted">{online ? "Pay an invoice online with Pay now: card, bank transfer or USSD through Paystack. It’s marked paid straight away. You can also pay by bank transfer; the Glomac team marks it paid when the money arrives." : "Pay invoices by bank transfer; the Glomac team sends the account details with each invoice and marks it paid when the money arrives."}</p>
     </>
   );
 }

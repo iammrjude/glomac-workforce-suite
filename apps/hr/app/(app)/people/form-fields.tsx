@@ -1,3 +1,4 @@
+// apps/hr/app/(app)/people/form-fields.tsx
 import { STAFF_TYPES, type CompanyDoc } from "@workforce/db";
 import { staffLabel } from "@/lib/data";
 
@@ -23,7 +24,7 @@ export function PersonFields({ company, managers, v, edit }: { company: CompanyD
       )}
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="field"><label htmlFor="email">Work email</label><input id="email" name="email" type="email" className="inp" defaultValue={d("email")} autoComplete="off" /></div>
-        <div className="field"><label htmlFor="phone">Phone</label><input id="phone" name="phone" type="tel" className="inp" defaultValue={d("phone")} placeholder="+234" /><span className="hint">Used for phone sign-in</span></div>
+        <div className="field"><label htmlFor="phone">Phone</label><input id="phone" name="phone" type="tel" className="inp" defaultValue={d("phone")} placeholder="+234" /><span className="hint">For contact. Sign-in with a phone number is planned for later.</span></div>
       </div>
       {edit ? (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -40,6 +41,7 @@ export function PersonFields({ company, managers, v, edit }: { company: CompanyD
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="field"><label htmlFor="managerId">Line manager</label><select id="managerId" name="managerId" className="inp" defaultValue={d("managerId")}><option value="">No manager</option>{managers.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></div>
         <div className="field"><label htmlFor="location">Location</label><select id="location" name="location" className="inp" defaultValue={d("location") || locs[0]}>{[...new Set([...locs, d("location")].filter(Boolean))].map((x) => <option key={x}>{x}</option>)}</select></div>
+        {edit ? <label className="flex items-start gap-2.5 text-[14px] sm:col-span-3"><input type="checkbox" name="clockAnywhere" defaultChecked={d("clockAnywhere") === "1"} className="mt-0.5 size-4 accent-teal" /><span>Can clock in from anywhere<span className="block text-[12.5px] text-muted">For field staff, drivers or remote workers: their phone clock-in skips the location check.</span></span></label> : null}
         <div className="field"><label htmlFor="startDate">Start date</label><input id="startDate" name="startDate" type="date" className="inp" defaultValue={d("startDate")} /></div>
       </div>
       {edit ? (

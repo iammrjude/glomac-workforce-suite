@@ -3,7 +3,7 @@
 
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
-import { Application, Company, connect, Employee, Logbook, nextStaffNo, notify, audit } from "@workforce/db";
+import { Application, Company, connect, Employee, Logbook, nextStaffNo, notify, audit, supervisorLinkLive } from "@workforce/db";
 import { lagosDate } from "@workforce/email";
 import { companyEmail, hrLink } from "@/lib/emails";
 
@@ -58,10 +58,11 @@ export async function answerPlacement(fd: FormData) {
 type Who = { email: string; name: string };
 async function supervisorFor(token: string): Promise<Who | null> {
   if (token.length < 20) return null;
-  const e = await Employee.findOne({ "supervisor.token": token }).select("supervisor").lean();
-  if (e?.supervisor?.email) return { email: e.supervisor.email, name: e.supervisor.name ?? "" };
-  const a = await Application.findOne({ supervisorToken: token }).select("supervisor").lean();
-  return a?.supervisor?.email ? { email: a.supervisor.email, name: a.supervisor.name ?? "" } : null;
+  /* Links stop working 30 days after the programme ends (HR can send a fresh one). */
+  const e = await Employee.findOne({ "supervisor.token": token }).select("supervisor endDate").lean();
+  if (e?.supervisor?.email) return supervisorLinkLive({ validUntil: e.supervisor.validUntil, endDate: e.endDate }) ? { email: e.supervisor.email, name: e.supervisor.name ?? "" } : null;
+  const a = await Application.findOne({ supervisorToken: token }).select("supervisor endDate").lean();
+  return a?.supervisor?.email && supervisorLinkLive({ endDate: a.endDate }) ? { email: a.supervisor.email, name: a.supervisor.name ?? "" } : null;
 }
 
 /** I3: the school supervisor signs (or questions) a logbook week. */

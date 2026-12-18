@@ -19,7 +19,8 @@ export const STAFF_TYPE_LABEL: Record<StaffType, string> = {
   full_time: "Full-time", contract: "Contract", part_time: "Part-time", casual: "Casual",
   intern: "Intern", nysc: "NYSC", apprentice: "Apprentice", consultant: "Consultant",
 };
-export const ROLES = ["owner", "hr", "manager", "employee", "intern", "auditor", "glomac_admin"] as const;
+/** HR workspace titles: owner = Company Owner, hr = HR Officer, manager = Line Manager, employee = Staff Member, finance = Finance Officer. */
+export const ROLES = ["owner", "hr", "manager", "employee", "intern", "auditor", "finance", "glomac_admin"] as const;
 export type Role = (typeof ROLES)[number];
 export const MODULES = ["people", "hiring", "interns", "leave", "attendance", "payroll", "performance", "training", "projects", "messages", "meetings", "reports", "coop"] as const;
 export const PAYROLL_STEPS = ["draft", "hr_checked", "finance_checked", "owner_approved", "paid"] as const;
@@ -106,6 +107,23 @@ const companySchema = new Schema({
   legalName: { type: String, default: "" },
   website: { type: String, default: "" },
   workStarts: { type: String, default: "08:00" },
+  /* Company rules the Company Owner or HR Officer can change in Settings → Company. */
+  rules: {
+    // Late when clocking in more than this many minutes after the work start time
+    lateAfterMinutes: { type: Number, default: 15 },
+    // Overtime starts after this many hours in a week, and is paid at this rate
+    overtimeAfterHours: { type: Number, default: 40 },
+    overtimeRate: { type: Number, default: 1.5 },
+    // Payday: day of the month (1–28), or 0 for the last working day
+    payday: { type: Number, default: 28 },
+    // Kiosk photo check: off by default; photos are deleted after this many days (7–90)
+    kioskPhoto: { type: Boolean, default: false },
+    photoDays: { type: Number, default: 30 },
+  },
+  /* Up to two people the Company Owner allows to give the final payroll approval in their place (user ids). */
+  payrollDeputies: { type: [ObjectId], default: [] },
+  /* Where each branch is, for the location check on phone clock-in. Branches without a location have no check. */
+  branchGeo: { type: [{ name: String, lat: Number, lng: Number, radius: { type: Number, default: 200 } }], default: [] },
   certPrefix: { type: String, default: "" },
   // Kinds of worker this company has (chosen during setup)
   staffTypes: { type: [String], default: [...STAFF_TYPES] },
@@ -166,6 +184,8 @@ const userSchema = new Schema({
   consoleRole: { type: String, enum: ["owner", "sales", "support"], default: "owner" },
   // Wrong passwords in a row, and when the account may try again (owner console)
   failedLogins: { type: Number, default: 0 },
+  // Raised when the password changes, which signs this person out on every other device
+  sessionVersion: { type: Number, default: 0 },
   lockedUntil: { type: Date },
 }, opts);
 export const User = mk("User", userSchema);
@@ -196,6 +216,8 @@ const employeeSchema = new Schema({
   address: { type: String, default: "" },
   emergencyContact: { type: String, default: "" },
   kioskPin: { type: String, default: "" },
+  // Field staff, drivers or remote workers: phone clock-in works anywhere, without the location check
+  clockAnywhere: { type: Boolean, default: false },
   kioskTries: { type: Number, default: 0 },
   leaveTaken: { type: Map, of: Number, default: {} },
   documents: { type: [{ name: String, kind: String, size: String, uploadedAt: Date }], default: [] },
@@ -204,7 +226,8 @@ const employeeSchema = new Schema({
   school: { type: String, default: "" },
   course: { type: String, default: "" },
   stipend: { type: Number, default: 0 },
-  supervisor: { name: String, email: String, token: String },
+  /* School or NYSC supervisor's secure link. It works until 30 days after the programme ends (or validUntil, after HR sends a fresh link). */
+  supervisor: { name: String, email: String, token: String, validUntil: Date },
   rotations: { type: [{ department: String, mentorId: { type: ObjectId, ref: "Employee" }, startWeek: Number, endWeek: Number }], default: [] },
   evaluation: {
     ratings: { type: Map, of: Number },
@@ -266,9 +289,29 @@ const attendanceSchema = new Schema({
   late: { type: Boolean, default: false },
   /* Set when a manager fixes a missing or wrong clock-out. */
   editedBy: String, editedAt: Date,
+  /* Phone clock-in: where the phone was, and how far from the branch (metres). */
+  geoIn: { lat: Number, lng: Number, accuracy: Number, distance: Number, branch: String },
+  geoOut: { lat: Number, lng: Number, accuracy: Number, distance: Number, branch: String },
+  /* Kiosk photo check: whether a photo was taken (the photo itself is in AttendancePhoto). */
+  photoIn: { type: String, enum: ["", "taken", "missing"], default: "" },
+  photoOut: { type: String, enum: ["", "taken", "missing"], default: "" },
 }, opts);
 attendanceSchema.index({ companyId: 1, employeeId: 1, date: 1 }, { unique: true });
 export const Attendance = mk("Attendance", attendanceSchema);
+
+/** Kiosk photo check: a small photo at clock-in or clock-out. Deleted automatically at expiresAt (the company's set number of days). */
+const attendancePhotoSchema = new Schema({
+  companyId: { type: ObjectId, required: true, index: true },
+  employeeId: { type: ObjectId, ref: "Employee", required: true },
+  date: { type: String, required: true },
+  kind: { type: String, enum: ["in", "out"], required: true },
+  at: { type: Date, required: true },
+  jpeg: { type: Buffer, required: true },
+  expiresAt: { type: Date, required: true },
+}, opts);
+attendancePhotoSchema.index({ companyId: 1, employeeId: 1, date: 1, kind: 1 }, { unique: true });
+attendancePhotoSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+export const AttendancePhoto = mk("AttendancePhoto", attendancePhotoSchema);
 
 const timesheetSchema = new Schema({
   companyId: { type: ObjectId, required: true, index: true },
@@ -309,6 +352,8 @@ const payrollRunSchema = new Schema({
   pension: { type: Number, default: 0 },
   payDate: Date,
   history: { type: [{ step: String, by: String, at: Date }], default: [] },
+  // Who prepared it: they can never give its final approval
+  preparedById: { type: ObjectId },
   bankRef: { type: String, default: "" },
   paidAt: Date,
   // Statutory remittances for this run: paye, pension, nhf, nsitf

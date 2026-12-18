@@ -1,3 +1,4 @@
+// apps/owner-console/lib/session.ts
 import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -47,6 +48,8 @@ export const getCtx = cache(async (): Promise<Ctx> => {
   await connect();
   const user = await User.findById(s.uid).lean<UserDoc>();
   if (!user || user.role !== "glomac_admin" || user.status === "disabled") redirect("/sign-in?expired=1");
+  /* Signed out because the password was changed elsewhere. */
+  if ((s.sv ?? 0) !== (user.sessionVersion ?? 0)) redirect("/sign-in?expired=1");
   const role = (user.consoleRole ?? "owner") as ConsoleRole;
   return { user, role, can: (a: Area) => (AREAS[a] as readonly string[]).includes(role) };
 });

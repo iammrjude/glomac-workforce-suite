@@ -1,3 +1,4 @@
+// apps/hr/app/(app)/people/[id]/view.tsx
 import Link from "next/link";
 import type { Types } from "mongoose";
 import { notFound } from "next/navigation";
@@ -98,7 +99,7 @@ export async function Profile({ ctx, id, tab }: { ctx: Ctx; id: string; tab: str
                   <form action={inviteToApp} className="flex flex-col gap-3">
                     <input type="hidden" name="id" value={String(e._id)} />
                     <p className="text-[14px] text-muted">{e.name.split(" ")[0]} can’t sign in yet.</p>
-                    <div className="field"><label htmlFor="role">Role</label><select id="role" name="role" className="inp" defaultValue={["intern", "nysc", "apprentice"].includes(e.staffType ?? "") ? "intern" : "employee"}><option value="employee">Staff</option><option value="intern">Intern</option><option value="manager">Manager</option><option value="hr">HR</option><option value="auditor">Auditor (read only)</option></select></div>
+                    <div className="field"><label htmlFor="role">Role</label><select id="role" name="role" className="inp" defaultValue={["intern", "nysc", "apprentice"].includes(e.staffType ?? "") ? "intern" : "employee"}><option value="employee">Staff Member</option><option value="intern">Intern</option><option value="manager">Line Manager</option><option value="finance">Finance Officer</option><option value="hr">HR Officer</option><option value="auditor">Auditor (read only)</option></select></div>
                     <Submit small icon={<Mail size={14} aria-hidden />}>Create invitation</Submit>
                   </form>
                 ) : <p className="text-[14px] text-muted">Add an email address to invite them to the app.</p>}

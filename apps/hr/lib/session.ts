@@ -1,3 +1,4 @@
+// apps/hr/lib/session.ts
 import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -38,6 +39,8 @@ export const getCtx = cache(async (): Promise<Ctx> => {
   await connect();
   const user = await User.findById(session.uid).lean<UserDoc>();
   if (!user || user.status === "disabled" || !user.companyId) redirect("/sign-in?expired=1");
+  /* Signed out here because the password was changed on another device. */
+  if ((session.sv ?? 0) !== (user.sessionVersion ?? 0)) redirect("/sign-in?expired=1");
   const company = await Company.findById(user.companyId).lean<CompanyDoc>();
   if (!company) redirect("/sign-in?expired=1");
   const employee = user.employeeId ? await Employee.findById(user.employeeId).lean<EmployeeDoc>() : null;
@@ -47,7 +50,9 @@ export const getCtx = cache(async (): Promise<Ctx> => {
 export const HR_ROLES: Role[] = ["owner", "hr"];
 export const ADMIN_ROLES: Role[] = ["owner", "hr"];
 export const VIEW_ALL: Role[] = ["owner", "hr", "auditor"];
-export const STAFF_ROLES: Role[] = ["employee", "intern"];
+export const STAFF_ROLES: Role[] = ["employee", "intern", "finance"];
+/** Staff Members, Interns and Finance Officers: they see their own records only (the Finance Officer also sees payroll). */
+export const isStaffLike = (role: string) => role === "employee" || role === "intern" || role === "finance";
 
 /** Page guard: only these roles may open the page. */
 export async function requireRole(roles: Role[]): Promise<Ctx> {
@@ -64,10 +69,10 @@ export async function requireEmployee(): Promise<Ctx & { employee: EmployeeDoc }
 }
 
 export function homeFor(role: string): string {
-  if (role === "employee" || role === "intern") return "/me";
+  if (role === "employee" || role === "intern" || role === "finance") return "/me";
   return "/dashboard";
 }
 
 export const ROLE_LABEL: Record<string, string> = {
-  owner: "Owner", hr: "HR Administrator", manager: "Manager", employee: "Staff", intern: "Intern", auditor: "Auditor · read only",
+  owner: "Company Owner", hr: "HR Officer", manager: "Line Manager", employee: "Staff Member", intern: "Intern", auditor: "Auditor · read only", finance: "Finance Officer",
 };

@@ -1,3 +1,4 @@
+// apps/hr/app/(app)/certificates/[id]/page.tsx
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Ban } from "lucide-react";
@@ -5,7 +6,7 @@ import { Certificate, CertTemplate } from "@workforce/db";
 import { ConfirmSubmit, CopyButton, PrintButton } from "@/components/client";
 import { Badge, PageHead } from "@/components/ui";
 import { idOrNull } from "@/lib/data";
-import { getCtx } from "@/lib/session";
+import { getCtx, isStaffLike } from "@/lib/session";
 import { dlong } from "@/lib/time";
 import { revokeCert } from "../../performance/actions";
 
@@ -18,7 +19,7 @@ export default async function CertificatePage({ params }: PageProps<"/certificat
   const id = idOrNull((await params).id);
   const c = id ? await Certificate.findOne({ _id: id, companyId: ctx.company._id }).lean() : null;
   if (!c) notFound();
-  if ((ctx.role === "employee" || ctx.role === "intern") && String(c.employeeId) !== String(ctx.employee?._id)) notFound();
+  if ((isStaffLike(ctx.role)) && String(c.employeeId) !== String(ctx.employee?._id)) notFound();
   const tpl = await CertTemplate.findOne({ companyId: ctx.company._id, name: c.kind === "internship" ? /intern/i : /training/i }).lean();
   const site = process.env.NEXT_PUBLIC_WEBSITE_URL ?? "http://localhost:3002";
   const check = `${site}/${ctx.company.slug}/verify?no=${encodeURIComponent(c.number)}`;

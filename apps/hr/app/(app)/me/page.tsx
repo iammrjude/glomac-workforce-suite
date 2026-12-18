@@ -1,7 +1,8 @@
+// apps/hr/app/(app)/me/page.tsx
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Award, CalendarDays, CalendarPlus, CheckSquare, Clock, GraduationCap, NotebookPen, Wallet } from "lucide-react";
-import { Announcement, Attendance, Certificate, Cohort, Course, Employee, Goal, LeaveRequest, Logbook, MeetingRoom, Payslip, Task, type EmployeeDoc } from "@workforce/db";
+import { Announcement, Attendance, Certificate, Cohort, Course, Employee, Goal, LeaveRequest, Logbook, MeetingRoom, Payslip, Task, type EmployeeDoc, nextPayday, rulesOf } from "@workforce/db";
 import { Badge, Bar, Card, Kpi, KpiGrid, LinkBtn, PageHead, Table, Who } from "@/components/ui";
 import { firstName, greeting, lagosDay, naira, nowMs, weekOf } from "@/lib/data";
 import { week } from "@/lib/clock";
@@ -12,12 +13,6 @@ import { dlong, dshort, tshort } from "@/lib/time";
 export const instant = false;
 export const metadata: Metadata = { title: "Home" };
 
-/** Next pay date: the 28th of this month, or next month if that has passed. */
-function nextPayday(now = new Date()) {
-  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 28));
-  if (d.getTime() < now.getTime() - 864e5) d.setUTCMonth(d.getUTCMonth() + 1);
-  return d;
-}
 
 /** B1 (staff) and B2 (interns): the signed-in person's own home. */
 export default async function MePage() {
@@ -52,7 +47,7 @@ export default async function MePage() {
       />
       <KpiGrid>
         <Kpi icon={CalendarDays} label="Annual leave left" value={`${annual?.left ?? 0} days`} sub={`of ${annual?.days ?? 0} · ${annual?.taken ?? 0} used`} href="/me/leave" />
-        <Kpi icon={Wallet} tone="gold" label="Next payday" value={dshort(nextPayday()).replace(/^/, nextPayday().toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" }) + " ")} sub={slip ? `Last net pay ${naira(slip.net)}` : "No payslips yet"} href="/me/pay" />
+        <Kpi icon={Wallet} tone="gold" label="Next payday" value={dshort(nextPayday(rulesOf(ctx.company).payday)).replace(/^/, nextPayday(rulesOf(ctx.company).payday).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" }) + " ")} sub={slip ? `Last net pay ${naira(slip.net)}` : "No payslips yet"} href="/me/pay" />
         <Kpi icon={CheckSquare} tone="navy" label="Tasks to do" value={tasks.length} sub={`${tasks.filter((t) => t.due && new Date(t.due) <= weekEnd).length} due this week`} href="/me/tasks" />
         <Kpi icon={GraduationCap} tone={overdue.length ? "coral" : "green"} label="Training" value={overdue.length ? `${overdue.length} overdue` : `${myCourses.length} to do`} sub={myCourses[0]?.c.title ?? "Nothing assigned"} href="/me/training" />
       </KpiGrid>
@@ -82,7 +77,7 @@ export default async function MePage() {
         </div>
         <div className="flex min-w-0 flex-col gap-5">
           <Card title="Announcements" action={<Link href="/announcements">All</Link>}>
-            {notes.length ? <ul className="list">{notes.map((n) => <li key={String(n._id)} className="flex-col !items-start gap-0.5"><b className="text-[14px]">{n.title}</b><span className="text-[12.5px] text-muted">{n.author} · {dshort(n.createdAt as Date)}</span></li>)}</ul> : <p className="text-[14px] text-muted">No announcements yet.</p>}
+            {notes.length ? <ul className="list">{notes.map((n) => <li key={String(n._id)} className="flex-col items-start! gap-0.5"><b className="text-[14px]">{n.title}</b><span className="text-[12.5px] text-muted">{n.author} · {dshort(n.createdAt as Date)}</span></li>)}</ul> : <p className="text-[14px] text-muted">No announcements yet.</p>}
           </Card>
           <Card title="My goals" action={<Link href="/me/reviews">Reviews</Link>}>
             {goals.length ? <ul className="flex flex-col gap-4">{goals.map((g) => <li key={String(g._id)}><div className="mb-1.5 flex justify-between gap-3 text-[13.5px]"><span className="truncate">{g.title}</span><b className="tabular-nums">{g.progress}%</b></div><Bar value={g.progress} label={g.title} /></li>)}</ul> : <p className="text-[14px] text-muted">No goals set yet.</p>}
@@ -116,12 +111,12 @@ async function InternHome({ ctx, e }: { ctx: Ctx; e: EmployeeDoc }) {
       />
       <section className="card">
         <div className="flex flex-wrap items-end justify-between gap-3"><div><div className="eyebrow">Programme progress</div><div className="mt-1 font-display text-[22px] font-extrabold text-navy">Week {wk} of {weeks} · {pct}%</div></div>{rot ? <Badge tone="teal">Next: {rot.department} rotation from week {rot.startWeek}</Badge> : null}</div>
-        <Bar value={pct} className="mt-3 !h-2.5" label="Programme progress" />
+        <Bar value={pct} className="mt-3 h-2.5!" label="Programme progress" />
         <p className="mt-3 text-[13px] text-muted">Started {dlong(e.startDate)}{e.endDate ? ` · ends ${dlong(e.endDate)}` : ""}{mentor ? ` · mentor ${mentor.name}` : ""}{e.supervisor?.name ? ` · school supervisor ${e.supervisor.name}` : ""}</p>
       </section>
       <KpiGrid>
         <Kpi icon={CalendarDays} label="Programme" value={`Week ${wk}`} sub={e.endDate ? `Ends ${dlong(e.endDate)}` : `of ${weeks}`} />
-        <Kpi icon={Wallet} tone="gold" label="Monthly stipend" value={naira(e.stipend || e.monthlyGross)} sub={`Next paid ${dshort(nextPayday())}`} href="/me/pay" />
+        <Kpi icon={Wallet} tone="gold" label="Monthly stipend" value={naira(e.stipend || e.monthlyGross)} sub={`Next paid ${dshort(nextPayday(rulesOf(ctx.company).payday))}`} href="/me/pay" />
         <Kpi icon={CalendarPlus} tone="navy" label="Leave days left" value={annual?.left ?? 0} sub={`of ${annual?.days ?? 0} for the programme`} href="/me/leave" />
         <Kpi icon={Award} tone="green" label="Certificates" value={certs.length} sub={certs[0]?.title ?? "None yet"} href="/me/training" />
       </KpiGrid>

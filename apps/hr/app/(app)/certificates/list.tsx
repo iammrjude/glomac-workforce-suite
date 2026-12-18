@@ -1,13 +1,15 @@
+// apps/hr/app/(app)/certificates/list.tsx
 import Link from "next/link";
 import { Award, ExternalLink, Plus, ShieldCheck } from "lucide-react";
 import { Certificate } from "@workforce/db";
 import { Badge, Kpi, KpiGrid, LinkBtn, PageHead, Table, Who } from "@/components/ui";
 import type { Ctx } from "@/lib/session";
 import { dshort } from "@/lib/time";
+import { isStaffLike } from "@/lib/session";
 
 /** H6: every certificate, with public verification. */
 export async function CertificateList({ ctx }: { ctx: Ctx }) {
-  const staff = ctx.role === "employee" || ctx.role === "intern";
+  const staff = isStaffLike(ctx.role);
   const list = await Certificate.find({ companyId: ctx.company._id, ...(staff ? { employeeId: ctx.employee?._id ?? null } : {}) }).sort({ issuedAt: -1 }).limit(200).lean();
   const y = new Date().getUTCFullYear();
   const thisYear = list.filter((c) => new Date(c.issuedAt).getUTCFullYear() === y);

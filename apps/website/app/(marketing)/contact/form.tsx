@@ -6,6 +6,7 @@ import { Field, Select, TextArea } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { Note, cn } from "@/components/ui";
 import { bookDemo, type ContactState } from "./actions";
+import { SpamGuard } from "@/components/spam-guard";
 
 const TOPICS = ["Payroll and statutory filings", "Hiring and careers page", "Interns, SIWES and NYSC", "Leave and attendance", "Everything", "Security and data protection", "Support with my account"];
 
@@ -16,6 +17,7 @@ export function DemoForm({ slots, topic }: { slots: Array<[string, string]>; top
   const [slotAt, setSlotAt] = useState(v.slotAt ?? "");
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
+      <SpamGuard />
       <h2 className="font-display text-2xl font-extrabold">Pick a time</h2>
       {state.error ? <Note tone="coral">{state.error}</Note> : null}
       <div className="grid gap-4 sm:grid-cols-2">

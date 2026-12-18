@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import type { Types } from "mongoose";
 import Link from "next/link";
 import { AlarmClock, Check, ChevronLeft, ChevronRight, Clock, Download, Inbox, PenLine } from "lucide-react";
-import { Attendance, Employee, overtime, Timesheet, WEEK_DAYS } from "@workforce/db";
+import { Attendance, Employee, overtime, rulesOf, Timesheet, WEEK_DAYS } from "@workforce/db";
 import { Badge, Kpi, KpiGrid, PageHead, Table, Who } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { Dialog } from "@/components/dialog";
@@ -40,7 +40,8 @@ export default async function TimesheetsPage({ searchParams }: PageProps<"/times
   const people = new Map((await Employee.find({ _id: { $in: sheets.map((s) => s.employeeId) } }).select("name jobTitle").lean()).map((p) => [String(p._id), p]));
   const late = await Attendance.countDocuments({ companyId: cid, ...scope, date: { $gte: week, $lte: iso(end) }, late: true });
   const hours = sheets.reduce((a, s) => a + (s.totalHours ?? 0), 0);
-  const ot = sheets.reduce((a, s) => a + overtime(s.totalHours ?? 0), 0);
+  const rules = rulesOf(ctx.company);
+  const ot = sheets.reduce((a, s) => a + overtime(s.totalHours ?? 0, rules.overtimeAfterHours), 0);
   const missing = (s: (typeof sheets)[number]) => s.entries.filter((e) => e.noClockOut).length;
   const waiting = sheets.filter((s) => s.status === "submitted");
   const ready = waiting.filter((s) => !missing(s));
@@ -65,7 +66,7 @@ export default async function TimesheetsPage({ searchParams }: PageProps<"/times
       />
       <KpiGrid>
         <Kpi icon={Clock} label="Hours logged" value={`${hrs(hours)} h`} sub={`${sheets.length} ${sheets.length === 1 ? "person" : "people"} this week`} />
-        <Kpi icon={AlarmClock} tone="gold" label="Overtime" value={`${hrs(ot)} h`} sub="Over 40 h a week · paid at 1.5×" />
+        <Kpi icon={AlarmClock} tone="gold" label="Overtime" value={`${hrs(ot)} h`} sub={`Over ${rules.overtimeAfterHours} h a week · paid at ${rules.overtimeRate}×`} />
         <Kpi icon={AlarmClock} tone="coral" label="Late clock-ins" value={late} sub="From the kiosk and app" href="/attendance" />
         <Kpi icon={Inbox} tone="navy" label="Waiting for approval" value={waiting.length} sub={needFix ? `${needFix} with a missing clock-out` : "Approve before running payroll"} />
       </KpiGrid>
@@ -82,7 +83,7 @@ export default async function TimesheetsPage({ searchParams }: PageProps<"/times
             return hrs(e.hours ?? 0);
           };
           const [st, tone] = STATUS[s.status] ?? ["—", "gray"];
-          const o = overtime(s.totalHours ?? 0), m = missing(s);
+          const o = overtime(s.totalHours ?? 0, rules.overtimeAfterHours), m = missing(s);
           const fixable = canDecide && s.status !== "approved" && s.entries.length > 0;
           const act = canDecide ? (
             <div className="flex items-center justify-end gap-1.5">

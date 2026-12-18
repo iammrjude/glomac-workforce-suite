@@ -1,8 +1,11 @@
+// apps/hr/app/(app)/settings/billing/invoices/[number]/page.tsx
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Invoice, Plan } from "@workforce/db";
 import { Badge, LinkBtn, PageHead } from "@/components/ui";
-import { PrintButton } from "@/components/client";
+import { PrintButton, Submit } from "@/components/client";
+import { paystackReady } from "@/lib/paystack";
+import { payInvoice } from "../../actions";
 import { naira } from "@/lib/data";
 import { requireRole } from "@/lib/session";
 import { dlong, invoicePeriod } from "@/lib/time";
@@ -17,9 +20,10 @@ export default async function InvoicePage({ params }: PageProps<"/settings/billi
   if (!inv) notFound();
   const plan = await Plan.findOne({ key: inv.planKey }).lean();
   const c = ctx.company;
+  const canPay = inv.status !== "paid" && !inv.void && paystackReady() && (ctx.role === "owner" || ctx.role === "hr");
   return (
     <>
-      <PageHead title={inv.number} crumbs={[{ label: "Plan & billing", href: "/settings/billing" }]} actions={<><LinkBtn href="/settings/billing">Back</LinkBtn><PrintButton /></>} />
+      <PageHead title={inv.number} crumbs={[{ label: "Plan & billing", href: "/settings/billing" }]} actions={<><LinkBtn href="/settings/billing">Back</LinkBtn><PrintButton />{canPay ? <form action={payInvoice}><input type="hidden" name="number" value={inv.number} /><Submit pending="Opening Paystack…">Pay now</Submit></form> : null}</>} />
       <article className="card mx-auto w-full max-w-3xl p-6 sm:p-10">
         <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-5">
           <div><p className="font-display text-[20px] font-extrabold text-navy">Glomac Workforce Suite</p><p className="text-[13px] text-muted">The Glomac Group · Lagos, Nigeria</p></div>
@@ -37,7 +41,7 @@ export default async function InvoicePage({ params }: PageProps<"/settings/billi
             <tr><td className="font-bold">Total</td><td className="num font-display text-[17px] font-bold">{naira((inv.amount ?? 0) + (inv.vat ?? 0))}</td></tr>
           </tbody>
         </table>
-        {inv.status !== "paid" ? <p className="mt-5 text-[13px] text-muted">Pay by bank transfer to the account Glomac gives you, using {inv.number} as the reference.</p> : null}
+        {inv.status !== "paid" ? <p className="mt-5 text-[13px] text-muted">{paystackReady() ? "Pay online with Pay now (card, bank transfer or USSD through Paystack), or" : "Pay"} by bank transfer to the account Glomac gives you, using {inv.number} as the reference.</p> : null}
       </article>
     </>
   );

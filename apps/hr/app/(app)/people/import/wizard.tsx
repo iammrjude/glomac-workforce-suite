@@ -1,3 +1,4 @@
+// apps/hr/app/(app)/people/import/wizard.tsx
 "use client";
 
 import { useMemo, useState } from "react";
@@ -75,7 +76,7 @@ export function ImportWizard({ existing, action }: { existing: string[]; action:
     if (email && !EMAIL.test(email)) problems.push("Invalid email");
     if (start === "invalid") problems.push("Invalid date");
     if (!type) problems.push("Unknown staff type");
-    const note = problems.length ? problems.join(" and ") : !email ? "No email — will use phone sign-in" : known.has(email) ? "Already exists — will update" : "Ready";
+    const note = problems.length ? problems.join(" and ") : !email ? "No email: can’t be invited until one is added" : known.has(email) ? "Already exists — will update" : "Ready";
     const tone = problems.length ? "coral" : note === "Ready" ? "teal" : "gold";
     return { row: { name: get("name"), email, phone: get("phone"), department: get("department"), jobTitle: get("jobTitle"), staffType: type || "full_time", startDate: start === "invalid" ? "" : start, monthlyGross: get("monthlyGross") }, note, tone, ok: !problems.length };
   });
@@ -110,7 +111,7 @@ export function ImportWizard({ existing, action }: { existing: string[]; action:
                 {FIELDS.map((f) => (
                   <label key={f.key} className="grid grid-cols-[1fr_auto_1.2fr] items-center gap-2 text-[13px]">
                     <span className="font-semibold">{f.label}{"need" in f ? " *" : ""}</span><ArrowRight size={14} className="text-muted" aria-hidden />
-                    <select className="inp !h-9 text-[13px]" value={map[f.key] ?? -1} onChange={(e) => setMap({ ...map, [f.key]: Number(e.target.value) })}>
+                    <select className="inp h-9! text-[13px]" value={map[f.key] ?? -1} onChange={(e) => setMap({ ...map, [f.key]: Number(e.target.value) })}>
                       <option value={-1}>Not in file</option>{head.map((h, i) => <option key={i} value={i}>{h || `Column ${i + 1}`}</option>)}
                     </select>
                   </label>
@@ -124,9 +125,9 @@ export function ImportWizard({ existing, action }: { existing: string[]; action:
               <span className="bdg b-gold">{checked.filter((c) => c.tone === "gold").length} need a look</span>
               <span className="bdg b-coral">{checked.filter((c) => !c.ok).length} have errors</span>
             </div>
-            <div className="card !p-0">
+            <div className="card p-0!">
               <h2 className="px-5 pt-5 text-[16px]">Preview · first {Math.min(8, checked.length)} of {checked.length} rows</h2>
-              <div className="tw mt-3 !rounded-none !border-x-0 !border-b-0">
+              <div className="tw mt-3 rounded-none! border-x-0! border-b-0!">
                 <table className="t">
                   <thead><tr><th>Name</th><th>Email</th><th>Department</th><th>Type</th><th>Start</th><th className="num">Monthly gross</th><th>Check</th></tr></thead>
                   <tbody>{checked.slice(0, 8).map((c, i) => <tr key={i}><td className="font-semibold">{c.row.name || "—"}</td><td>{c.row.email || "—"}</td><td>{c.row.department}</td><td>{c.row.staffType.replace("_", "-")}</td><td>{c.row.startDate || "—"}</td><td className="num">{c.row.monthlyGross ? `₦${Number(c.row.monthlyGross.replace(/[₦,\s]/g, "")).toLocaleString()}` : "—"}</td><td><span className={`bdg b-${c.tone}`}>{c.note}</span></td></tr>)}</tbody>
@@ -135,7 +136,7 @@ export function ImportWizard({ existing, action }: { existing: string[]; action:
             </div>
             <form action={action} className="flex flex-wrap items-center justify-between gap-3">
               <input type="hidden" name="rows" value={JSON.stringify(ready.map((c) => c.row))} />
-              <label className="flex items-center gap-2.5 text-[14px]"><input type="checkbox" name="invite" defaultChecked className="size-4 accent-teal" />Create app invitations after import</label>
+              <label className="flex items-center gap-2.5 text-[14px]"><input type="checkbox" name="invite" defaultChecked className="size-4 accent-teal" />Email app invitations after import</label>
               <Submit disabled={!ready.length} pending="Importing…">Import {ready.length} {ready.length === 1 ? "person" : "people"}</Submit>
             </form>
             {checked.some((c) => !c.ok) ? <p className="text-[13px] text-muted">Rows with errors are left out. Fix them in your file and upload it again to add them.</p> : null}

@@ -1,3 +1,4 @@
+// packages/db/src/seed.ts
 /**
  * Sample data for development: fictional client "Acme Nigeria Ltd", Glomac's own workspace and
  * a few other client companies for the owner console.
@@ -6,10 +7,11 @@
  * WARNING: this deletes all existing data in the database named in MONGODB_URI.
  */
 import mongoose, { Types } from "mongoose";
-import { hashPassword, randomToken } from "./auth.ts";
+import { hashPassword, hashPin, randomToken } from "./auth.ts";
 import { connect, disconnect } from "./connect.ts";
 import * as M from "./models.ts";
 import { advancePayrollRun, preparePayrollRun } from "./services.ts";
+import { ensurePlans } from "./plans.ts";
 
 const D = (s: string) => new Date(s + "T09:00:00Z");
 const PASSWORD = "Password123!";
@@ -34,16 +36,10 @@ async function main() {
     }
   }
   const pw = await hashPassword(PASSWORD);
-  const pin = await hashPassword("1234");
+  const pin = await hashPin("1234");
 
   /* ── Plans ── */
-  await M.Plan.insertMany([
-    { key: "free", name: "Free", minPeople: 1, maxPeople: 10, priceMonthly: 0, priceYearly: 0, storageGB: 1, features: ["Core HR and leave", "Mobile app", "1 admin"] },
-    { key: "small", name: "Small", minPeople: 11, maxPeople: 50, priceMonthly: 50000, priceYearly: 500000, storageGB: 10, features: ["Everything in Free", "Payroll and filings", "Recruitment", "5 admins"] },
-    { key: "medium", name: "Medium", minPeople: 51, maxPeople: 150, priceMonthly: 120000, priceYearly: 1200000, storageGB: 25, features: ["Everything in Small", "Performance and training", "Interns and logbooks", "Kiosk clock-in"] },
-    { key: "large", name: "Large", minPeople: 151, maxPeople: 500, priceMonthly: 280000, priceYearly: 2800000, storageGB: 100, features: ["Everything in Medium", "Custom approval chains", "API access", "Priority support"] },
-    { key: "enterprise", name: "Enterprise", minPeople: 501, maxPeople: 100000, priceMonthly: 0, priceYearly: 0, storageGB: 500, features: ["Everything in Large", "Single sign-on", "Dedicated manager", "Custom contract"] },
-  ]);
+  await ensurePlans();
 
   /* ── Glomac console admin ── */
   await M.User.create({ email: "admin@theglomacgroup.com", name: "Glomac Platform Team", role: "glomac_admin", consoleRole: "owner", passwordHash: pw });

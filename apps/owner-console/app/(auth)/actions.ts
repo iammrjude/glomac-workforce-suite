@@ -1,8 +1,9 @@
+// apps/owner-console/app/(auth)/actions.ts
 "use server";
 
 import { redirect } from "next/navigation";
 import { audit, connect, User } from "@workforce/db";
-import { hashPassword, verifyPassword } from "@workforce/db/auth";
+import { hashPassword, needsRehash, verifyPassword } from "@workforce/db/auth";
 import { homeFor, startSession, type ConsoleRole } from "@/lib/session";
 import { EMAIL_RE, str } from "@/lib/actions";
 
@@ -34,8 +35,10 @@ export async function signIn(_: AuthState, fd: FormData): Promise<AuthState> {
   user.failedLogins = 0;
   user.lockedUntil = undefined;
   user.lastLoginAt = new Date();
+  /* Upgrade an older password hash to today's stronger settings. */
+  if (needsRehash(user.passwordHash)) user.passwordHash = await hashPassword(password);
   await user.save();
-  await startSession({ uid: String(user._id), role: "glomac_admin", name: user.name });
+  await startSession({ uid: String(user._id), role: "glomac_admin", name: user.name, sv: user.sessionVersion ?? 0 });
   await audit(undefined, `${user.name} (Glomac)`, "Signed in to the owner console");
   redirect(homeFor((user.consoleRole ?? "owner") as ConsoleRole));
 }
@@ -55,8 +58,10 @@ export async function acceptInvite(_: AuthState, fd: FormData): Promise<AuthStat
   user.inviteToken = undefined;
   user.inviteExpires = undefined;
   user.lastLoginAt = new Date();
+  /* A new password signs this person out everywhere else. */
+  user.sessionVersion = (user.sessionVersion ?? 0) + 1;
   await user.save();
-  await startSession({ uid: String(user._id), role: "glomac_admin", name: user.name });
+  await startSession({ uid: String(user._id), role: "glomac_admin", name: user.name, sv: user.sessionVersion });
   await audit(undefined, `${user.name} (Glomac)`, "Joined the owner console");
   redirect(homeFor((user.consoleRole ?? "owner") as ConsoleRole));
 }

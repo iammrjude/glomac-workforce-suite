@@ -3,11 +3,11 @@
 
 import { randomInt } from "node:crypto";
 import { Checklist, ChecklistTemplate, Company, createInvite, Employee, nextStaffNo, STAFF_TYPES, Task, User, type Role, type StaffType } from "@workforce/db";
-import { hashPassword } from "@workforce/db/auth";
+import { hashPin } from "@workforce/db/auth";
 import { bool, date, done, EMAIL_RE, fail, log, mutCtx, num, str } from "@/lib/actions";
 import { idOrNull, staffPrefix } from "@/lib/data";
 import { lagosDate } from "@workforce/email";
-import { companyEmail, firstName, hrLink, roleLabel } from "@/lib/emails";
+import { companyEmail, firstName, hrLink, inviteEmail, roleLabel, sendQueuedSoon } from "@/lib/emails";
 
 type Fields = ReturnType<typeof fields>;
 
@@ -81,7 +81,7 @@ export async function updateEmployee(fd: FormData) {
   const status = str(fd, "status");
   const acct = str(fd, "accountNumber").replace(/\D/g, "");
   const res = await Employee.updateOne({ _id: id, companyId: ctx.company._id }, {
-    $set: { ...f, ...(acct ? { accountLast4: acct.slice(-4) } : {}), ...(["active", "on_leave", "probation", "exited"].includes(status) ? { status } : {}) },
+    $set: { ...f, clockAnywhere: bool(fd, "clockAnywhere"), ...(acct ? { accountLast4: acct.slice(-4) } : {}), ...(["active", "on_leave", "probation", "exited"].includes(status) ? { status } : {}) },
     ...(f.managerId ? {} : { $unset: { managerId: 1 } }),
   });
   if (!res.matchedCount) fail("/people", "That person wasn’t found.");
@@ -98,7 +98,7 @@ export async function inviteToApp(fd: FormData) {
   if (!emp) fail("/people", "That person wasn’t found.");
   if (!emp.email) fail(`/people/${id}`, "Add an email address first.");
   const role = (str(fd, "role") || (["intern", "nysc", "apprentice"].includes(emp.staffType ?? "") ? "intern" : "employee")) as Role;
-  if (!["employee", "intern", "manager", "hr", "auditor"].includes(role)) fail(`/people/${id}`, "Choose a role.");
+  if (!["employee", "intern", "manager", "finance", "hr", "auditor"].includes(role)) fail(`/people/${id}`, "Choose a role.");
   let token = "";
   try {
     token = await createInvite(ctx.company._id, { name: emp.name, email: emp.email, role, employeeId: emp._id, invitedBy: ctx.user.name });
@@ -125,7 +125,7 @@ export async function resetPin(fd: FormData) {
   const id = idOrNull(str(fd, "id"));
   if (!id) fail("/people", "That person wasn’t found.");
   const pin = String(randomInt(1000, 10000));
-  await Employee.updateOne({ _id: id, companyId: ctx.company._id }, { $set: { kioskPin: await hashPassword(pin), kioskTries: 0 } });
+  await Employee.updateOne({ _id: id, companyId: ctx.company._id }, { $set: { kioskPin: await hashPin(pin), kioskTries: 0 } });
   await log(ctx, "Reset kiosk PIN", String(id));
   done(`/people/${id}`, `New kiosk PIN: ${pin}. Give it to them now — it won’t be shown again.`);
 }
@@ -182,15 +182,19 @@ export async function importEmployees(fd: FormData) {
     const emp = await Employee.create({ ...rec, companyId: ctx.company._id, staffNo: await nextStaffNo(ctx.company._id, prefix), startDate: rec.startDate ?? new Date() });
     added++;
     if (invite && rec.email && !(await User.exists({ email: rec.email }))) {
-      await createInvite(ctx.company._id, { name: rec.name, email: rec.email, role: ["intern", "nysc", "apprentice"].includes(staffType) ? "intern" : "employee", employeeId: emp._id, invitedBy: ctx.user.name });
+      const role = ["intern", "nysc", "apprentice"].includes(staffType) ? "intern" : "employee";
+      const token = await createInvite(ctx.company._id, { name: rec.name, email: rec.email, role, employeeId: emp._id, invitedBy: ctx.user.name });
+      /* Queued, then sent in batches by the email worker (the first batch goes out as soon as this page answers). */
+      await inviteEmail(ctx.company, ctx.user.name, { name: rec.name, email: rec.email, role }, token, false);
       invited++;
     }
   }
   const depts = [...new Set(rows.map((r) => (r.department ?? "").trim()).filter(Boolean))];
   const missing = depts.filter((d) => !(ctx.company.departments ?? []).includes(d));
   if (missing.length) await Company.updateOne({ _id: ctx.company._id }, { $addToSet: { departments: { $each: missing } } });
-  await log(ctx, "Imported employees", `${added} added, ${updated} updated`);
-  done("/people", `${added} added and ${updated} updated${invited ? `, ${invited} invitations created` : ""}.`);
+  if (invited) sendQueuedSoon();
+  await log(ctx, "Imported employees", `${added} added, ${updated} updated${invited ? `, ${invited} invited` : ""}`);
+  done("/people", `${added} added and ${updated} updated${invited ? `. ${invited} invitation${invited === 1 ? " is" : "s are"} being emailed` : ""}.`);
 }
 
 /** E7: tick an onboarding or offboarding item. */

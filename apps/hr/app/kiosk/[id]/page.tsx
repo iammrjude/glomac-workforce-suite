@@ -1,9 +1,12 @@
+// apps/hr/app/kiosk/[id]/page.tsx
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Employee } from "@workforce/db";
 import { Avatar, Note } from "@/components/ui";
 import { PinPad } from "@/components/kiosk-pad";
+import { KioskCamera } from "@/components/clock-capture";
+import { rulesOf } from "@workforce/db";
 import { idOrNull, sp, staffLabel } from "@/lib/data";
 import { getKiosk } from "@/lib/kiosk";
 import { kioskClock } from "../actions";
@@ -35,6 +38,7 @@ export default async function KioskPin({ params, searchParams }: PageProps<"/kio
         <form action={kioskClock} className="card flex flex-col gap-4 p-6">
           <input type="hidden" name="id" value={String(e._id)} />
           {locked ? <Note tone="coral">Too many wrong PINs. Ask {sup ?? "your supervisor"} or HR to give you a new PIN.</Note> : wrong ? <Note tone="coral">That PIN didn’t match. {wrong} {wrong === "1" ? "try" : "tries"} left.</Note> : null}
+          {rulesOf(k.company).kioskPhoto && !locked ? <KioskCamera /> : null}
           <PinPad key={`${wrong}-${locked}`} disabled={locked} />
         </form>
       </div>

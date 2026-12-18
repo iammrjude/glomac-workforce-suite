@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { Company, createCompanyWithOwner, EmailJob, User } from "@workforce/db";
 import { emailEnabled, PLATFORM_BRAND, queueEmail, urls } from "@workforce/email";
 import { EMAIL_RE, db, str } from "@/lib/db";
+import { spamProblem } from "@/lib/spam";
 
 export type SignUpState = { error?: string; values?: Record<string, string> };
 
@@ -23,8 +24,10 @@ export async function signUp(_prev: SignUpState, fd: FormData): Promise<SignUpSt
   if (fd.get("agree") !== "on") return { error: "Please agree to the Terms and Privacy notice.", values };
   let token: string | undefined;
   let companyId = "";
+  await db();
+  const spam = await spamProblem(fd, "signup");
+  if (spam) return { error: spam, values };
   try {
-    await db();
     const res = await createCompanyWithOwner({ companyName: values.company!, name: values.name!, email: values.email!, phone: values.phone, size: values.size, slug: values.slug || undefined });
     token = res.inviteToken;
     companyId = String(res.company._id);

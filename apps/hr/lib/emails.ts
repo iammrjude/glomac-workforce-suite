@@ -30,6 +30,16 @@ export function companyEmail(company: CompanyLike, to: string | null | undefined
   return queueEmail({ to, kind, brand: brandOf(company), data, companyId: company._id, dedupeKey: opts.dedupeKey, ics: opts.ics }, { now: opts.now });
 }
 
+/**
+ * Email someone their invitation to the HR workspace. `now` sends it straight away; otherwise it is queued and
+ * sent in batches. The same token is never emailed twice (dedupe), so it is safe to call again for a resend.
+ */
+export function inviteEmail(company: CompanyLike, by: string, who: { name: string; email: string; role: string }, token: string, now: boolean) {
+  return companyEmail(company, who.email, "invite", {
+    first: firstName(who.name), by, role: roleLabel(who.role), expires: lagosDate(Date.now() + 7 * 864e5, true), link: hrLink(`/invite/${token}`),
+  }, { now, dedupeKey: `invite:${token}` });
+}
+
 /** After the page has answered, send the first emails in the queue (for bulk emails such as payslips). */
 export function sendQueuedSoon() {
   after(async () => {
@@ -39,7 +49,7 @@ export function sendQueuedSoon() {
 
 /** First name for greetings. */
 export const firstName = (name?: string | null) => (name ?? "").trim().split(/\s+/)[0] || "there";
-export const roleLabel = (role: string) => ({ owner: "an owner", hr: "an HR admin", manager: "a manager", employee: "a staff member", intern: "an intern", auditor: "an auditor" })[role] ?? role;
+export const roleLabel = (role: string) => ({ owner: "a company owner", hr: "an HR officer", manager: "a line manager", employee: "a staff member", intern: "an intern", auditor: "an auditor", finance: "a finance officer" })[role] ?? role;
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 /** "2026-12" → "December 2026" */

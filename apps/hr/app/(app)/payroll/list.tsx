@@ -1,6 +1,7 @@
+// apps/hr/app/(app)/payroll/list.tsx
 import Link from "next/link";
 import { CalendarDays, Landmark, Play, Receipt, Wallet } from "lucide-react";
-import { Payslip, PayrollRun } from "@workforce/db";
+import { nextPayday, PayrollRun, Payslip, rulesOf } from "@workforce/db";
 import { Badge, Card, Kpi, KpiGrid, LinkBtn, PageHead, Table } from "@/components/ui";
 import { naira, nairaShort, PAYROLL_STEP } from "@/lib/data";
 import { remittances } from "@/lib/payroll";
@@ -42,7 +43,7 @@ export async function PayrollList({ ctx }: { ctx: Ctx }) {
         <Kpi icon={Wallet} label={`Paid in ${year}`} value={nairaShort(paidThisYear.reduce((a, r) => a + (r.net ?? 0), 0))} sub={`Net, ${paidThisYear.length} run${paidThisYear.length === 1 ? "" : "s"}`} />
         <Kpi icon={Landmark} tone="navy" label="Average monthly gross" value={nairaShort(avg(paidThisYear))} sub={lastYear.length ? <>on {now.getUTCFullYear() - 1} <span className={change >= 0 ? "up" : "dn"}>{change >= 0 ? "+" : ""}{change.toFixed(0)}%</span></> : "This year"} />
         <Kpi icon={Receipt} tone="gold" label="PAYE this year" value={nairaShort(paidThisYear.reduce((a, r) => a + (r.paye ?? 0), 0))} sub="From paid runs" />
-        <Kpi icon={CalendarDays} tone="green" label="Next pay date" value={dshort(runs.find((r) => r.status !== "paid")?.payDate ?? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 28)))} sub={runs.find((r) => r.status !== "paid") ? "Run in progress" : "Not started"} />
+        <Kpi icon={CalendarDays} tone="green" label="Next pay date" value={dshort(runs.find((r) => r.status !== "paid")?.payDate ?? nextPayday(rulesOf(ctx.company).payday))} sub={runs.find((r) => r.status !== "paid") ? "Run in progress" : "Not started"} />
       </KpiGrid>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <Card title="Payroll runs" pad={false}>

@@ -1,3 +1,4 @@
+// apps/hr/app/(app)/people/[id]/edit/page.tsx
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Employee } from "@workforce/db";
@@ -26,7 +27,7 @@ export default async function EditEmployeePage({ params }: PageProps<"/people/[i
   const v: Record<string, string> = {
     name: e.name, email: e.email ?? "", phone: e.phone ?? "", staffType: e.staffType ?? "", department: e.department ?? "", jobTitle: e.jobTitle ?? "", managerId: e.managerId ? String(e.managerId) : "",
     location: e.location ?? "", startDate: day(e.startDate), endDate: day(e.endDate), status: e.status ?? "active", dateOfBirth: day(e.dateOfBirth), monthlyGross: String(e.monthlyGross ?? ""),
-    bankName: e.bankName ?? "", accountLast4: e.accountLast4 ?? "", pfa: e.pfa ?? "", school: e.school ?? "", course: e.course ?? "", address: e.address ?? "", emergencyContact: e.emergencyContact ?? "",
+    bankName: e.bankName ?? "", accountLast4: e.accountLast4 ?? "", pfa: e.pfa ?? "", school: e.school ?? "", course: e.course ?? "", address: e.address ?? "", emergencyContact: e.emergencyContact ?? "", clockAnywhere: e.clockAnywhere ? "1" : "",
   };
   return (
     <>

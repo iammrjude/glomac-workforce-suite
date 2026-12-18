@@ -1,3 +1,4 @@
+// apps/hr/app/(app)/performance/page.tsx
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -6,7 +7,7 @@ import { Employee, Review, ReviewCycle } from "@workforce/db";
 import { Badge, Bar, Card, cn, Empty, KV, PageHead, Table, Who } from "@/components/ui";
 import { ConfirmSubmit, Submit } from "@/components/client";
 import { sp, teamIds } from "@/lib/data";
-import { getCtx } from "@/lib/session";
+import { getCtx, isStaffLike } from "@/lib/session";
 import { dshort } from "@/lib/time";
 import { closeCycle, createCycle, remindCycle } from "./actions";
 
@@ -18,7 +19,7 @@ const CST: Record<string, [string, string]> = { open: ["Active", "teal"], planne
 /** H1: review cycles and who has finished. Managers see their team’s reviews to do. */
 export default async function PerformancePage({ searchParams }: PageProps<"/performance">) {
   const ctx = await getCtx();
-  if (ctx.role === "employee" || ctx.role === "intern") redirect("/me/reviews");
+  if (isStaffLike(ctx.role)) redirect("/me/reviews");
   const cid = ctx.company._id;
   const cycles = await ReviewCycle.find({ companyId: cid }).sort({ start: -1 }).lean();
   const selId = sp((await searchParams).cycle);

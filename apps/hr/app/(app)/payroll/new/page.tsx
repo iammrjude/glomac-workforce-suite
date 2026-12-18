@@ -1,6 +1,7 @@
+// apps/hr/app/(app)/payroll/new/page.tsx
 import type { Metadata } from "next";
 import { TriangleAlert } from "lucide-react";
-import { Employee, PayrollRun, Timesheet } from "@workforce/db";
+import { Employee, paydayIn, PayrollRun, rulesOf, Timesheet } from "@workforce/db";
 import { Dialog } from "@/components/dialog";
 import { Submit } from "@/components/client";
 import { LinkBtn } from "@/components/ui";
@@ -26,7 +27,8 @@ export default async function NewPayrollPage() {
     Timesheet.countDocuments({ companyId: cid, status: "submitted" }),
   ]);
   const issues = [noBank.length ? `${noBank.length} ${noBank.length === 1 ? "person has" : "people have"} no bank details (${noBank.slice(0, 3).map((n) => n.name).join(", ")}${noBank.length > 3 ? "…" : ""})` : "", waiting ? `${waiting} timesheet${waiting === 1 ? " is" : "s are"} still waiting for approval` : ""].filter(Boolean);
-  const pay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 28)).toISOString().slice(0, 10);
+  /* Default pay date: the company's payday (Settings → Company). */
+  const pay = paydayIn(now.getUTCFullYear(), now.getUTCMonth(), rulesOf(ctx.company).payday).toISOString().slice(0, 10);
   return (
     <>
       <PayrollList ctx={ctx} />
@@ -41,7 +43,7 @@ export default async function NewPayrollPage() {
             <li>{people} {people === 1 ? "person" : "people"} on the payroll</li>
             <li>PAYE (Nigeria Tax Act 2025 bands), pension 8%, NHF 2.5%, consultant WHT 5%</li>
             <li>Cooperative deductions for members</li>
-            <li className="text-muted">Overtime and bonuses: add them to the person’s pay before preparing</li>
+            <li className="text-muted">Overtime (paid at the rate set in Settings → Company) and bonuses: add them to the person’s pay before preparing</li>
           </ul>
           {issues.length ? <div className="note"><TriangleAlert size={16} aria-hidden className="mt-0.5 flex-none" /><span><b>{issues.length} thing{issues.length === 1 ? "" : "s"} to check first:</b> {issues.join("; ")}.</span></div> : null}
         </form>

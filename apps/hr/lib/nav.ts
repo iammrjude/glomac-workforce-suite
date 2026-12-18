@@ -1,3 +1,4 @@
+// apps/hr/lib/nav.ts
 import type { Role } from "@workforce/db";
 
 /** Icon names map to lucide-react icons in components/shell/icons.tsx. */
@@ -113,15 +114,21 @@ const INTERN: NavGroup[] = [
   ] },
 ];
 
+/** Finance Officer: their own Me pages, plus payroll (they confirm the Finance check). */
+const FINANCE: NavGroup = { label: "Finance", items: [
+  { label: "Approvals", href: "/approvals", icon: "inbox", count: "approvals" },
+  { label: "Payroll", href: "/payroll", icon: "card", module: "payroll" },
+] };
+
 const COOP_ME: NavItem = { label: "Cooperative", href: "/coop", icon: "piggy", module: "coop" };
 const COOP_HR: NavItem = { label: "Cooperative members", href: "/coop/members", icon: "piggy", module: "coop" };
 
 export function navFor(role: Role, modules: string[]): NavGroup[] {
   const base = role === "owner" || role === "hr" ? HR : role === "manager" ? MANAGER : role === "auditor" ? AUDITOR : role === "intern" ? INTERN : STAFF;
-  const groups = base.map((g) => ({ ...g, items: [...g.items] }));
+  const groups = [...(role === "finance" ? [FINANCE] : []), ...base].map((g) => ({ ...g, items: [...g.items] }));
   if (modules.includes("coop")) {
     if (role === "owner" || role === "hr") groups.find((g) => g.label === "People")?.items.push(COOP_HR);
-    if (role === "employee" || role === "manager") groups.find((g) => g.label === "Me")?.items.push(COOP_ME);
+    if (role === "employee" || role === "manager" || role === "finance") groups.find((g) => g.label === "Me")?.items.push(COOP_ME);
   }
   return groups.map((g) => ({ ...g, items: g.items.filter((i) => !i.module || modules.includes(i.module)) })).filter((g) => g.items.length);
 }

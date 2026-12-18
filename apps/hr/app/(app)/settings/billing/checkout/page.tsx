@@ -1,9 +1,11 @@
+// apps/hr/app/(app)/settings/billing/checkout/page.tsx
 import type { Metadata } from "next";
 import { Plan } from "@workforce/db";
 import { Card, LinkBtn, Note, PageHead } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { naira, sp } from "@/lib/data";
 import { requireRole } from "@/lib/session";
+import { paystackReady } from "@/lib/paystack";
 import { requestPlan } from "../../actions";
 
 export const instant = false;
@@ -19,6 +21,7 @@ export default async function CheckoutPage({ searchParams }: PageProps<"/setting
   const yearly = sp(q.period) === "yearly";
   const amount = yearly ? plan.priceYearly : plan.priceMonthly;
   const vat = Math.round(amount * 0.075);
+  const online = paystackReady();
   return (
     <form action={requestPlan} className="flex flex-col gap-5">
       <input type="hidden" name="plan" value={plan.key} />
@@ -38,7 +41,11 @@ export default async function CheckoutPage({ searchParams }: PageProps<"/setting
           <Card title="Pay with">
             <fieldset className="flex flex-col gap-3"><legend className="sr-only">Payment method</legend>
               <label className="flex cursor-pointer items-center gap-3 rounded-[10px] border border-line p-3.5 has-checked:border-teal has-checked:bg-teal-50"><input type="radio" name="method" value="transfer" defaultChecked className="accent-teal" /><span><b className="block text-[14px]">Bank transfer</b><span className="text-[12.5px] text-muted">Glomac sends an invoice with the account to pay into</span></span></label>
-              <label className="flex items-center gap-3 rounded-[10px] border border-line p-3.5 opacity-60"><input type="radio" name="method" value="card" disabled className="accent-teal" /><span><b className="block text-[14px]">Card or USSD (Paystack)</b><span className="text-[12.5px] text-muted">Coming soon</span></span></label>
+              {online ? (
+                <label className="flex cursor-pointer items-center gap-3 rounded-[10px] border border-line p-3.5 has-checked:border-teal has-checked:bg-teal-50"><input type="radio" name="method" value="paystack" className="accent-teal" /><span><b className="block text-[14px]">Card, bank transfer or USSD (Paystack)</b><span className="text-[12.5px] text-muted">Pay now. Your plan changes as soon as the payment goes through.</span></span></label>
+              ) : (
+                <label className="flex items-center gap-3 rounded-[10px] border border-line p-3.5 opacity-60"><input type="radio" name="method" value="paystack" disabled className="accent-teal" /><span><b className="block text-[14px]">Card, bank transfer or USSD (Paystack)</b><span className="text-[12.5px] text-muted">Not switched on yet</span></span></label>
+              )}
             </fieldset>
           </Card>
         </div>

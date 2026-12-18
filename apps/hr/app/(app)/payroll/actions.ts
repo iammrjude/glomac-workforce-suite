@@ -14,7 +14,8 @@ export async function prepareRun(fd: FormData) {
   try {
     const run = await preparePayrollRun(ctx.company._id, period, ctx.user.name);
     const payDate = date(fd, "payDate");
-    if (payDate) await PayrollRun.updateOne({ _id: run._id }, { $set: { payDate } });
+    /* Whoever prepares it can never give its final approval. */
+    await PayrollRun.updateOne({ _id: run._id }, { $set: { preparedById: ctx.user._id, ...(payDate ? { payDate } : {}) } });
     done(`/payroll/${period}`, `Payroll prepared for ${run.headcount} people. Check it, then send it for approval.`);
   } catch (e) {
     if (e instanceof Error && !("digest" in e)) fail("/payroll/new", e.message);
@@ -50,4 +51,3 @@ export async function markFiled(fd: FormData) {
   await log(ctx, "Filed remittance", `${run.period} · ${key}`);
   done(`/payroll/${run.period}`, "Remittance marked as filed.");
 }
-

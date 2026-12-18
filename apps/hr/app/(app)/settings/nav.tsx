@@ -1,3 +1,4 @@
+// apps/hr/app/(app)/settings/nav.tsx
 "use client";
 
 import Link from "next/link";
@@ -5,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/components/ui";
 
 export const SETTINGS = [
-  ["company", "Company & branding"], ["org", "Departments & locations"], ["staff-types", "Staff types"], ["approval-chains", "Approval chains"],
+  ["company", "Company & branding"], ["org", "Departments & locations"], ["staff-types", "Staff types"], ["approval-chains", "Approval steps"],
   ["leave", "Leave policies"], ["reviews", "Review templates"], ["certificates", "Certificate templates"], ["checklists", "Checklist templates"],
   ["salary", "Salary structures"], ["users", "Users & roles"], ["modules", "Modules"], ["integrations", "Integrations"],
   ["security", "Security & sign-in"], ["emails", "Email templates"], ["audit", "Audit log"], ["billing", "Plan & billing"], ["support", "Glomac support"],

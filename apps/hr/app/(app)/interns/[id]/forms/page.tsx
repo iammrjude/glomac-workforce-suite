@@ -6,9 +6,10 @@ import { Badge, Card, PageHead } from "@/components/ui";
 import { CopyButton, Submit } from "@/components/client";
 import { requireRole } from "@/lib/session";
 import { dshort } from "@/lib/time";
-import { signForm } from "../../actions";
+import { renewSupervisorLink, signForm } from "../../actions";
 import { loadIntern } from "../../load";
 import { FinishSteps } from "../../steps";
+import { supervisorLinkLive } from "@workforce/db";
 
 export const instant = false;
 export const metadata: Metadata = { title: "School and ITF forms" };
@@ -20,9 +21,11 @@ export default async function FormsPage({ params }: PageProps<"/interns/[id]/for
   const { e, doneMap } = await loadIntern(ctx, id);
   const link = e.supervisor?.token ? `${process.env.NEXT_PUBLIC_HR_URL ?? "http://localhost:3000"}/supervisor/${e.supervisor.token}` : "";
   const admin = ctx.role === "owner" || ctx.role === "hr";
+  /* Supervisor links stop working 30 days after the programme ends. */
+  const live = supervisorLinkLive({ validUntil: e.supervisor?.validUntil, endDate: e.endDate });
   return (
     <>
-      <PageHead title="School and ITF forms" sub={`${e.name} · ${e.school || "School not set"}`} crumbs={[{ label: "Evaluations and exit", href: "/interns/evaluations" }, { label: e.name }]} actions={<>{link ? <CopyButton small={false} text={link}>Copy supervisor’s link</CopyButton> : null}<Link href={`/interns/${id}/exit`} className="btn bp">Next: exit checklist<ArrowRight size={16} aria-hidden /></Link></>} />
+      <PageHead title="School and ITF forms" sub={`${e.name} · ${e.school || "School not set"}`} crumbs={[{ label: "Evaluations and exit", href: "/interns/evaluations" }, { label: e.name }]} actions={<>{link && live ? <CopyButton small={false} text={link}>Copy supervisor’s link</CopyButton> : null}{admin && e.supervisor?.email ? <form action={renewSupervisorLink}><input type="hidden" name="id" value={String(e._id)} /><Submit variant="s">{live ? "Send a fresh link" : "Link expired: send a fresh one"}</Submit></form> : null}<Link href={`/interns/${id}/exit`} className="btn bp">Next: exit checklist<ArrowRight size={16} aria-hidden /></Link></>} />
       <FinishSteps id={id} on="forms" done={doneMap} />
       <Card title="Forms for the school" sub="Signed in the app. The school supervisor signs from their secure link.">
         {e.forms?.length ? (

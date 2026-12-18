@@ -1,3 +1,4 @@
+// apps/hr/app/(app)/leave/view.tsx
 import Link from "next/link";
 import { CalendarDays, CalendarPlus, TriangleAlert } from "lucide-react";
 import { Employee, LeaveRequest } from "@workforce/db";
@@ -70,7 +71,7 @@ export async function LeaveRequests({ ctx, show }: { ctx: Ctx; show: string }) {
           })}
         </div>
       )}
-      {status === "pending" && list.length ? <Card><p className="text-[13px] text-muted">Leave follows your approval chain: {(ctx.company.approvalChains?.find((c) => c.kind === "leave")?.steps ?? ["Line manager", "HR"]).join(" → ")}. Change it in Settings → Staff types and approval chains.</p></Card> : null}
+      {status === "pending" && list.length ? <Card><p className="text-[13px] text-muted">Each request is decided by the person’s Line Manager. The HR Officer and Company Owner can decide any request. See Settings → Approval steps.</p></Card> : null}
     </>
   );
 }

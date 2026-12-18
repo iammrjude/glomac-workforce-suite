@@ -1,9 +1,10 @@
+// apps/hr/app/(public)/supervisor/[token]/page.tsx
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { Lock } from "lucide-react";
-import { Application, Company, connect, Employee, Logbook } from "@workforce/db";
+import { Application, Company, connect, Employee, Logbook, supervisorLinkLive } from "@workforce/db";
 import { Avatar, Badge, Card, cn } from "@/components/ui";
 import { Submit, Toast } from "@/components/client";
 import { naira } from "@/lib/data";
@@ -20,7 +21,9 @@ async function Desk({ params, searchParams }: { params: Promise<{ token: string 
   const [{ token }, q] = await Promise.all([params, searchParams]);
   await connection();
   await connect();
-  const seed = token.length > 20 ? (await Employee.findOne({ "supervisor.token": token }).select("supervisor companyId").lean()) ?? (await Application.findOne({ supervisorToken: token }).select("supervisor companyId").lean()) : null;
+  const found = token.length > 20 ? (await Employee.findOne({ "supervisor.token": token }).select("supervisor companyId endDate").lean()) ?? (await Application.findOne({ supervisorToken: token }).select("supervisor companyId endDate").lean()) : null;
+  /* Links stop working 30 days after the programme ends; HR can send a fresh one. */
+  const seed = found && supervisorLinkLive({ validUntil: "validUntil" in (found.supervisor ?? {}) ? (found.supervisor as { validUntil?: Date | null }).validUntil : null, endDate: found.endDate }) ? found : null;
   const email = seed?.supervisor?.email;
   if (!seed || !email) return <main className="grid min-h-screen place-items-center p-6"><div className="card max-w-md text-center"><h1>This link isn’t valid</h1><p className="mt-2 text-[14px] text-muted">It may have expired. Ask the company’s HR team for a new one.</p></div></main>;
   const company = await Company.findById(seed.companyId).select("name initials colors address").lean();

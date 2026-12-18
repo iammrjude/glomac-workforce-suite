@@ -97,7 +97,17 @@ CSV downloads: `/api/export/companies`, `/api/export/vat` and `/api/export/usage
    npm run console-owner -w @workforce/db -- --email you@theglomacgroup.com --name "Your Name"
    ```
 
-   It prints an invitation link: open it and set your password. Put `packages/db/.env.local` back to your local database afterwards. The script refuses to run once the console has an active owner; invite everyone else from **Owner settings → Glomac team access**.
+   It prints an invitation link: open it and set your password. It also adds the **5 default plans** (Free, Small, Medium, Large, Enterprise) if they're missing. Put `packages/db/.env.local` back to your local database afterwards. The script refuses to run once the console has an active owner; invite everyone else from **Owner settings → Glomac team access**.
+
+   **Plans only.** If the console already has an owner but the live database has no plans (the Pricing page and sign-up show none), run:
+
+   ```bash
+   npm run console-owner -w @workforce/db -- --plans-only
+   ```
+
+   It adds only the plans that are missing, and updates plans that still have the first, unedited wording. It never changes prices or a plan you've edited.
+
+   **Prices.** The plans start with sample prices. When management decides the real ones, the Console Owner changes them in **Plans and pricing** and presses **Publish changes**: the website and new invoices use them straight away, with no code change. Every plan includes all features; plans differ by number of people, storage and support.
 6. Sign in, then fill in **Owner settings → Business details** (RC number, TIN, bank account) before sending invoices.
 
 If you already seeded the live database by mistake, sign in as `admin@theglomacgroup.com` and change every demo password straight away, or remove the demo data.

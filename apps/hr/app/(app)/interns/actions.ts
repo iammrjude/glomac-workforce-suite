@@ -1,7 +1,7 @@
 // apps/hr/app/(app)/interns/actions.ts
 "use server";
 
-import { Application, Cohort, Employee, INTERN_STAGES, issueCertificate, Logbook, nextStaffNo, notify, User } from "@workforce/db";
+import { Application, Cohort, Employee, INTERN_STAGES, issueCertificate, Logbook, nextStaffNo, notify, SUPERVISOR_DAYS_AFTER, User } from "@workforce/db";
 import { randomToken } from "@workforce/db/auth";
 import { date, done, fail, log, mutCtx, num, str, strs } from "@/lib/actions";
 import { idOrNull, staffPrefix, weekOf } from "@/lib/data";
@@ -253,4 +253,28 @@ export async function addInternDirect(fd: FormData) {
   const staffType = cohort.kind === "nysc" ? "nysc" : cohort.kind === "apprentice" ? "apprentice" : "intern";
   const e = await Employee.create({ companyId: ctx.company._id, staffNo: await nextStaffNo(ctx.company._id, `${await staffPrefix(ctx.company._id, ctx.company.initials)}-I`), name, staffType, jobTitle: `${str(fd, "department") || "General"} ${staffType === "nysc" ? "Corps member" : "Intern"}`, department: str(fd, "department"), school: str(fd, "school"), cohortId: cohort._id, startDate: cohort.start, endDate: cohort.end, stipend: num(fd, "stipend"), monthlyGross: num(fd, "stipend") });
   done(`/people/${e._id}`, `${name} added to ${cohort.name}.`);
+}
+
+/**
+ * Send the school or NYSC supervisor a fresh secure link. The old link stops working, and the new one works for
+ * 30 more days (or until 30 days after the programme ends, whichever is later).
+ */
+export async function renewSupervisorLink(fd: FormData) {
+  const ctx = await mutCtx([...HR]);
+  const id = idOrNull(str(fd, "id"));
+  const e = id ? await Employee.findOne({ _id: id, companyId: ctx.company._id }) : null;
+  if (!e) fail("/interns", "That intern wasn’t found.");
+  const to = `/interns/${e._id}/forms`;
+  if (!e.supervisor?.email) fail(to, "Add the supervisor’s email first.");
+  const token = randomToken();
+  const end = e.endDate ? new Date(e.endDate).getTime() + SUPERVISOR_DAYS_AFTER * 864e5 : 0;
+  e.supervisor.token = token;
+  e.supervisor.validUntil = new Date(Math.max(end, Date.now() + SUPERVISOR_DAYS_AFTER * 864e5));
+  await e.save();
+  const r = await companyEmail(ctx.company, e.supervisor.email, "school_update", {
+    supervisor: e.supervisor.name ?? "", student: e.name, what: "Your new secure link",
+    detail: `here is a new link to review ${e.name}’s logbook and forms. Your old link no longer works`, link: hrLink(`/supervisor/${token}`),
+  }, { now: true });
+  await log(ctx, "Sent a fresh supervisor link", e.name);
+  done(to, r.sent ? `A fresh link was emailed to ${e.supervisor.email}. The old link no longer works.` : "Fresh link made. Copy it from this page and send it to the supervisor. The old link no longer works.");
 }

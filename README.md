@@ -29,6 +29,7 @@ It covers every kind of worker: full-time, contract, part-time, casual, interns 
   - [Glomac cooperative](#glomac-cooperative)
   - [Nigerian compliance](#nigerian-compliance)
   - [Email](#email)
+  - [Planned for later](#planned-for-later)
   - [Planned: SMS and WhatsApp](#planned-sms-and-whatsapp)
     - [Where SMS was going to be used](#where-sms-was-going-to-be-used)
     - [How to add SMS later](#how-to-add-sms-later)
@@ -80,10 +81,11 @@ The stages, in order: **Apply → Review → Accept → School confirms → Rota
 
 | Role | What they see |
 | --- | --- |
-| **Business owner** | Cost, headcount and risk; final approval on pay and hires |
-| **HR administrator** | Everything: setup, records, payroll, hiring, reviews, training |
-| **Manager** | Their team: approvals, calendar, reviews, scorecards |
-| **Staff** (all types) | Their own leave, payslips, reviews, training, documents and tasks |
+| **Company Owner** | Cost, headcount and risk; final approval on payroll, offers and job posts (or a named payroll deputy) |
+| **HR Officer** | Everything: setup, records, payroll, hiring, reviews, training |
+| **Line Manager** | Their team: approvals, calendar, reviews, scorecards, fixing missing clock-outs |
+| **Finance Officer** | Their own records, plus payroll: confirms the Finance check |
+| **Staff Member** (all types) | Their own leave, payslips, reviews, training, documents and tasks |
 | **Intern** | Accepts the placement; sees programme progress, next rotation, logbook, stipend, mentor; writes the final self-assessment; downloads the certificate |
 | **Auditor** | Read-only view of payroll and audit records |
 | **University supervisor** | Through a secure link, sees only their own students: confirms placements, signs logbooks and the final assessment |
@@ -112,10 +114,10 @@ The HR web app, tablet and phone versions are one responsive web app (`apps/hr`)
 Designed but **not working yet**, because each needs an outside service:
 
 - **SMS and WhatsApp:** switched off for now; everything that needed SMS uses email instead. See [Planned: SMS and WhatsApp](#planned-sms-and-whatsapp).
-- **Payments:** Paystack is not connected. Plan changes create an invoice to pay by bank transfer, and Glomac marks it paid in the owner console.
+- **Payments:** Paystack is built. It switches on when `PAYSTACK_SECRET_KEY` is set (see [SETUP-HR.md](SETUP-HR.md)): card, bank transfer or USSD, marked paid automatically. Until then, invoices are paid by bank transfer and Glomac marks them paid in the owner console.
 - **Daily billing run and email worker:** built, but they only run once `CRON_SECRET` is set (see [SETUP-EMAIL.md](SETUP-EMAIL.md)).
 - **File storage:** CVs, letters, documents and logos keep their file names only.
-- **USSD menu, offline mode and location clock-in:** not built.
+- **Offline kiosk:** not built (the tablet needs an internet connection).
 - **Integrations** (Slack, accounting, bank, job boards and others): shown as "ask Glomac to connect" requests.
 
 ## Tech stack
@@ -204,7 +206,7 @@ Every screen has a desktop/laptop, tablet and phone version. A few exist on only
 | Only on | Screens |
 | --- | --- |
 | Tablet | Clock-in kiosk |
-| Phone | USSD, SMS, WhatsApp, location clock-in, offline mode, casual-worker light home (in the code so far: the light home and clock-in from the phone) |
+| Phone | Clock-in from the phone (with the location check when the company sets branch locations), casual-worker light home |
 | Desktop | Emails, design system, feedback sheets |
 
 Layout rules:
@@ -214,7 +216,8 @@ Layout rules:
 
 ## Plans and pricing model
 
-- Pricing is **per organisation, by company size**, not per person.
+- Pricing is **per organisation, by company size**, not per person. **Every plan includes all features**; plans differ by number of people, storage and support.
+- The Console Owner sets prices in the owner console (**Plans and pricing → Publish changes**). The website and new invoices use them straight away. A fresh live database gets the 5 plans from `npm run console-owner -w @workforce/db -- --plans-only`.
 - Tiers: **Free** (up to 10 people), **Small** (11–50), **Medium** (51–150), **Large** (151–500) and **Enterprise** (501+).
 - Interns, NYSC members, apprentices and casual workers count as **half a seat**.
 - Monthly or yearly billing. Every new workspace starts with a 14-day trial.
@@ -239,7 +242,7 @@ The design follows Nigerian rules. Each rate must be checked against current law
 - **Pension** 8% employee / 10% employer, **NHF** 2.5%, **NSITF** 1%, **ITF** 1%.
 - **5% withholding tax** for consultants; interns and NYSC members are treated separately.
 - **Nigeria Data Protection Act (NDPA) 2023**: privacy notice, data processing agreement, audit log, and Glomac support access only when the client allows it.
-- Payments in naira (₦) through Paystack, by card, bank transfer or USSD (planned; Paystack is not connected yet).
+- Payments in naira (₦) through Paystack, by card, bank transfer or USSD (built; switches on with `PAYSTACK_SECRET_KEY`).
 
 ## Email
 
@@ -252,6 +255,20 @@ Every email goes through one shared package, `packages/email`, using **Nodemaile
 - The owner console's **Emails** page lists every email, its status and errors, with "Try again".
 
 Setup, Gmail App Passwords, sending limits and moving to a company address: [SETUP-EMAIL.md](SETUP-EMAIL.md).
+
+## Planned for later
+
+These are not built. They stay planned until there's a clear need:
+
+- USSD clock-in for staff without smartphones
+- SMS for two-step sign-in (2FA), and sign-in codes by SMS
+- Sign-in with a phone number
+- WhatsApp notifications
+- API access for client companies' own software
+- Single sign-on (Google Workspace, Microsoft Entra ID)
+- Self-hosting on a client company's own servers
+- Fully custom approval steps
+- Offline mode for the kiosk
 
 ## Planned: SMS and WhatsApp
 
@@ -311,7 +328,9 @@ glomac-workforce-suite/
 - [ ] Trademark and CAC name check for "Workforce Suite" (a US company sells a product called "WorkForce Suite"; always using "Workforce Suite by Glomac" helps tell them apart)
 - [ ] Hosting (for example Vercel) and the production MongoDB Atlas cluster
 - [ ] Gmail App Password now; later a company sending address (e.g. `notifications@theglomacgroup.com`) with SPF, DKIM and DMARC records
-- [ ] Paystack account and file storage for uploads
+- [ ] Paystack account: add `PAYSTACK_SECRET_KEY` and the webhook URL (see [SETUP-HR.md](SETUP-HR.md))
+- [ ] File storage for uploads (CVs, placement letters, documents and logos keep their file names only)
+- [ ] Run `npm run console-owner -w @workforce/db -- --plans-only` on the live database, then set real prices in the owner console
 - [ ] A `CRON_SECRET` on the owner console, so the daily run and the 15-minute email worker start
 - [ ] SMS provider and sender ID (later; see [Planned: SMS and WhatsApp](#planned-sms-and-whatsapp))
 

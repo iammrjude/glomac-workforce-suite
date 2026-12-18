@@ -1,3 +1,4 @@
+// apps/hr/app/(app)/me/leave/new/page.tsx
 import type { Metadata } from "next";
 import { GitBranch } from "lucide-react";
 import { Employee } from "@workforce/db";
@@ -25,7 +26,6 @@ export default async function RequestLeavePage({ searchParams }: PageProps<"/me/
     Employee.find({ companyId: ctx.company._id, status: { $ne: "exited" }, _id: { $ne: e._id }, ...(e.managerId ? { $or: [{ managerId: e.managerId }, { _id: e.managerId }] } : { department: e.department }) }).select("name").limit(20).lean(),
   ]);
   const type = sp(q.type) || "annual";
-  const chain = ctx.company.approvalChains?.find((c) => c.kind === "leave")?.steps ?? ["Line manager", "HR"];
   return (
     <>
       <MyLeave ctx={ctx} e={e} />
@@ -62,7 +62,7 @@ export default async function RequestLeavePage({ searchParams }: PageProps<"/me/
             <label htmlFor="reason">Note for your manager</label>
             <textarea id="reason" name="reason" rows={3} className="inp" defaultValue={sp(q.reason)} placeholder="Optional" maxLength={500} />
           </div>
-          <div className="note navy"><GitBranch size={16} aria-hidden className="mt-0.5 flex-none" />Goes to {manager?.name ?? "your manager"}{chain.length > 1 ? `, then ${chain.slice(1).join(", then ")}` : ""}.</div>
+          <div className="note navy"><GitBranch size={16} aria-hidden className="mt-0.5 flex-none" />{manager ? `Goes to ${manager.name}, your Line Manager, to approve.` : "Goes to the HR Officer to approve."}</div>
           <input type="hidden" name="back" value="/me/leave" />
         </form>
       </Dialog>

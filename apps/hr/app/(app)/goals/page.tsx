@@ -1,10 +1,11 @@
+// apps/hr/app/(app)/goals/page.tsx
 import type { Metadata } from "next";
 import { Flag, Target, TrendingUp, TriangleAlert } from "lucide-react";
 import { Employee, Goal } from "@workforce/db";
 import { Badge, Bar, Card, Kpi, KpiGrid, PageHead, Table, Tabs, Who } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { nowMs, sp, statusOf, teamIds } from "@/lib/data";
-import { getCtx } from "@/lib/session";
+import { getCtx, isStaffLike } from "@/lib/session";
 import { dshort } from "@/lib/time";
 import { createGoal, updateGoal } from "../performance/actions";
 
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: "Goals and KPIs" };
 export default async function GoalsPage({ searchParams }: PageProps<"/goals">) {
   const ctx = await getCtx();
   const cid = ctx.company._id;
-  const staff = ctx.role === "employee" || ctx.role === "intern";
+  const staff = isStaffLike(ctx.role);
   const show = staff ? "mine" : sp((await searchParams).show) || (ctx.role === "manager" ? "team" : "all");
   const team = await teamIds(ctx);
   const filter: Record<string, unknown> = { companyId: cid };

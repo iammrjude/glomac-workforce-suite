@@ -1,3 +1,4 @@
+// apps/owner-console/app/(console)/usage/page.tsx
 import type { Metadata } from "next";
 import { AlertTriangle, Download, Smartphone, TrendingUp, Users } from "lucide-react";
 import { Badge, Bar, Card, Kpi, KpiGrid, PageHead } from "@/components/ui";
@@ -28,7 +29,7 @@ export default async function UsagePage() {
         <Kpi icon={Users} tone="teal" label="Active users" value={fmt(u.users)} sub={`${u.people ? Math.round((u.users / u.people) * 100) : 0}% of people managed`} />
         <Kpi icon={TrendingUp} tone="navy" label="Sign-ins this month" value={fmt(u.signIns)}
           sub={u.change === null ? "First month of sign-ins" : u.change === 0 ? `Same as ${MONTH_LONG[u.prevMonth.getUTCMonth()]} so far` : <><b className={u.change >= 0 ? "font-semibold text-teal" : "font-semibold text-coral"}>{u.change >= 0 ? "+" : ""}{u.change}%</b> vs {MONTH_LONG[u.prevMonth.getUTCMonth()]}</>} />
-        <Kpi icon={Smartphone} tone="gold" label="Phone and USSD" value={`${u.phoneShare}%`} sub="Of all sign-ins" />
+        <Kpi icon={Smartphone} tone="gold" label="Phone" value={`${u.phoneShare}%`} sub="Of all sign-ins" />
         <Kpi icon={AlertTriangle} tone="coral" label="At-risk clients" value={u.atRisk.length} sub={u.atRisk.length ? `Low use for 30 days: ${u.atRisk.map((r) => r.name.replace(/ (Services|Ltd|Processors)$/, "")).join(", ")}` : "No client has low use"} />
       </KpiGrid>
       <div className="grid items-start gap-5 xl:grid-cols-[1.75fr_1fr]">

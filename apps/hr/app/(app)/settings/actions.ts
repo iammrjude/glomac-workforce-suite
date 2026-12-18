@@ -1,24 +1,18 @@
 // apps/hr/app/(app)/settings/actions.ts
 "use server";
 
-import { CertTemplate, ChecklistTemplate, Company, createInvite, Employee, Invoice, MODULES, nextInvoiceNumber, Plan, platformEvent, platformSettings, ROLES, STAFF_TYPES, User, type Role } from "@workforce/db";
+import { CertTemplate, ChecklistTemplate, clampRule, Company, LOCATION, createInvite, Employee, Invoice, MODULES, nextInvoiceNumber, Plan, platformEvent, platformSettings, ROLES, STAFF_TYPES, User, type Role } from "@workforce/db";
 import { bool, done, EMAIL_RE, fail, log, mutCtx, num, str, strs } from "@/lib/actions";
 import { idOrNull } from "@/lib/data";
-import { lagosDate } from "@workforce/email";
-import { companyEmail, firstName, hrLink, roleLabel, sendQueuedSoon } from "@/lib/emails";
-import type { Ctx } from "@/lib/session";
+import { hrLink, inviteEmail, sendQueuedSoon } from "@/lib/emails";
+import { paystackReady, startPayment } from "@/lib/paystack";
+import { redirect } from "next/navigation";
 
 const ADMIN = ["owner", "hr"] as const;
 const COLOR = /^#[0-9a-f]{6}$/i;
 
 
 /** Email an invitation to the people app (design P1). */
-async function sendInvite(company: Ctx["company"], by: string, who: { name: string; email: string; role: string }, token: string, now: boolean) {
-  return companyEmail(company, who.email, "invite", {
-    first: firstName(who.name), by, role: roleLabel(who.role), expires: lagosDate(Date.now() + 7 * 864e5, true), link: hrLink(`/invite/${token}`),
-  }, { now, dedupeKey: `invite:${token}` });
-}
-
 /** L1: company details and branding. */
 export async function saveCompany(fd: FormData) {
   const ctx = await mutCtx([...ADMIN]);
@@ -37,6 +31,42 @@ export async function saveCompany(fd: FormData) {
   } });
   await log(ctx, "Changed company details");
   done("/settings/company", "Company details saved. Everyone sees the new branding straight away.");
+}
+
+/** Company rules: late after, overtime, payday and the kiosk photo check (Settings → Company → Work rules). */
+export async function saveRules(fd: FormData) {
+  const ctx = await mutCtx([...ADMIN]);
+  const n = (k: string) => Number(str(fd, k).replace(",", "."));
+  const rules = {
+    lateAfterMinutes: Math.round(clampRule("lateAfterMinutes", n("lateAfterMinutes"))),
+    overtimeAfterHours: clampRule("overtimeAfterHours", n("overtimeAfterHours")),
+    overtimeRate: Math.round(clampRule("overtimeRate", n("overtimeRate")) * 100) / 100,
+    payday: str(fd, "paydayKind") === "last" ? 0 : Math.max(1, Math.round(clampRule("payday", n("payday")))),
+    kioskPhoto: bool(fd, "kioskPhoto"),
+    photoDays: Math.round(clampRule("photoDays", n("photoDays"))),
+  };
+  await Company.updateOne({ _id: ctx.company._id }, { $set: { rules } });
+  await log(ctx, "Changed work rules", `late after ${rules.lateAfterMinutes} min · overtime after ${rules.overtimeAfterHours} h at ${rules.overtimeRate}× · payday ${rules.payday || "last working day"} · kiosk photo ${rules.kioskPhoto ? `on, kept ${rules.photoDays} days` : "off"}`);
+  done("/settings/company#rules", "Work rules saved.");
+}
+
+/** Branch locations for the location check on phone clock-in (Settings → Company → Branch locations). Empty = no check. */
+export async function saveBranchGeo(fd: FormData) {
+  const ctx = await mutCtx([...ADMIN]);
+  const names = strs(fd, "branch");
+  const out: Array<{ name: string; lat: number; lng: number; radius: number }> = [];
+  for (const name of names) {
+    const key = name.replace(/[^a-z0-9]/gi, "_");
+    const lat = str(fd, `lat_${key}`), lng = str(fd, `lng_${key}`);
+    if (!lat && !lng) continue;
+    const la = Number(lat), lo = Number(lng);
+    if (!(la >= -90 && la <= 90) || !(lo >= -180 && lo <= 180) || !lat || !lng) fail("/settings/company#branches", `Check the location for ${name}: latitude and longitude look like 6.4281 and 3.4219.`);
+    const radius = Math.round(Math.min(LOCATION.maxRadius, Math.max(LOCATION.minRadius, Number(str(fd, `radius_${key}`)) || LOCATION.defaultRadius)));
+    out.push({ name, lat: la, lng: lo, radius });
+  }
+  await Company.updateOne({ _id: ctx.company._id }, { $set: { branchGeo: out } });
+  await log(ctx, "Changed branch locations", out.map((b) => `${b.name} (${b.radius} m)`).join(", ") || "none");
+  done("/settings/company#branches", out.length ? `Location check is on for ${out.map((b) => b.name).join(", ")}.` : "No branch locations: phone clock-in has no location check.");
 }
 
 /** L2: departments and locations. */
@@ -74,17 +104,20 @@ export async function saveStaffType(fd: FormData) {
   done("/settings/staff-types", "Staff type saved.");
 }
 
-/** M10: the steps in an approval chain. */
-export async function saveChain(fd: FormData) {
-  const ctx = await mutCtx([...ADMIN]);
-  const kind = str(fd, "kind");
-  const steps = strs(fd, "step").map((s) => s.slice(0, 40)).slice(0, 6);
-  if (!["leave", "payroll", "hiring"].includes(kind)) fail("/settings/approval-chains", "Unknown approval chain.");
-  if (!steps.length) fail(`/settings/approval-chains/${kind}`, "Keep at least one step.");
-  const chains = [...(ctx.company.approvalChains ?? []).filter((c) => c.kind !== kind).map((c) => ({ kind: c.kind, steps: c.steps })), { kind, steps }];
-  await Company.updateOne({ _id: ctx.company._id }, { $set: { approvalChains: chains } });
-  await log(ctx, "Changed approval chain", `${kind}: ${steps.join(" → ")}`);
-  done("/settings/approval-chains", `${kind[0]!.toUpperCase()}${kind.slice(1)} approvals now go: ${steps.join(" → ")}.`);
+/**
+ * Payroll deputies: up to two people the Company Owner allows to give the final payroll approval in their place.
+ * Only the Company Owner can choose them. They must be a Line Manager, HR Officer or Finance Officer with an active account.
+ */
+export async function saveDeputies(fd: FormData) {
+  const ctx = await mutCtx(["owner"]);
+  const ids = strs(fd, "deputy").map(idOrNull).filter((x): x is NonNullable<typeof x> => !!x);
+  const uniq = [...new Map(ids.map((x) => [String(x), x])).values()];
+  if (uniq.length > 2) fail("/settings/approval-chains", "Choose at most two deputies.");
+  const ok = await User.find({ _id: { $in: uniq }, companyId: ctx.company._id, status: "active", role: { $in: ["manager", "hr", "finance"] } }).select("name").lean();
+  if (ok.length !== uniq.length) fail("/settings/approval-chains", "Deputies must be a Line Manager, HR Officer or Finance Officer with an active account.");
+  await Company.updateOne({ _id: ctx.company._id }, { $set: { payrollDeputies: ok.map((u) => u._id) } });
+  await log(ctx, "Changed payroll deputies", ok.map((u) => u.name).join(", ") || "none");
+  done("/settings/approval-chains", ok.length ? `${ok.map((u) => u.name).join(" and ")} can now give the final payroll approval in your place.` : "No deputies: only you can give the final payroll approval.");
 }
 
 /** L4: leave types. */
@@ -174,7 +207,7 @@ export async function updateUser(fd: FormData) {
   }
   await u.save();
   await log(ctx, role ? "Changed role" : status === "disabled" ? "Disabled user" : "Enabled user", `${u.name}${role ? ` → ${role}` : ""}`);
-  done("/settings/users", role ? `${u.name} is now ${role === "hr" ? "HR" : role}.` : status === "disabled" ? `${u.name} can no longer sign in.` : `${u.name} can sign in again.`);
+  done("/settings/users", role ? `${u.name} is now ${({ owner: "a Company Owner", hr: "an HR Officer", manager: "a Line Manager", finance: "a Finance Officer", employee: "a Staff Member", intern: "an Intern", auditor: "an Auditor" } as Record<string, string>)[role] ?? role}.` : status === "disabled" ? `${u.name} can no longer sign in.` : `${u.name} can sign in again.`);
 }
 
 /** M8: invite someone to the app. */
@@ -184,7 +217,7 @@ export async function inviteUser(fd: FormData) {
   const role = str(fd, "role") as Role;
   if (name.length < 2) fail("/settings/users/invite", "Enter their name.");
   if (!EMAIL_RE.test(email)) fail("/settings/users/invite", "Enter a valid email address.");
-  if (!["hr", "manager", "employee", "intern", "auditor", ...(ctx.role === "owner" ? ["owner"] : [])].includes(role)) fail("/settings/users/invite", "Choose a role.");
+  if (!["hr", "manager", "finance", "employee", "intern", "auditor", ...(ctx.role === "owner" ? ["owner"] : [])].includes(role)) fail("/settings/users/invite", "Choose a role.");
   const emp = idOrNull(str(fd, "employeeId")) ?? (await Employee.findOne({ companyId: ctx.company._id, email }).select("_id").lean())?._id;
   let token = "";
   try {
@@ -192,7 +225,7 @@ export async function inviteUser(fd: FormData) {
   } catch (e) {
     fail("/settings/users/invite", (e as Error).message);
   }
-  const r = await sendInvite(ctx.company, ctx.user.name, { name, email, role }, token, true);
+  const r = await inviteEmail(ctx.company, ctx.user.name, { name, email, role }, token, true);
   await log(ctx, "Invited user", `${name} · ${role}`);
   done("/settings/users", r.sent ? `Invitation emailed to ${name}. You can also copy their link from the list.` : `Invitation for ${name} created. Copy their link from the list.`);
 }
@@ -203,13 +236,19 @@ export async function inviteAll() {
   const linked = new Set((await User.find({ companyId: ctx.company._id }).select("employeeId email").lean()).flatMap((u) => [String(u.employeeId), u.email]));
   const staff = await Employee.find({ companyId: ctx.company._id, status: { $ne: "exited" }, email: { $ne: "" } }).lean();
   let n = 0;
+  /* Invitations created earlier but never emailed (for example from an import): email them now. Already-emailed ones are skipped. */
+  const pending = await User.find({ companyId: ctx.company._id, status: "invited", inviteToken: { $nin: [null, ""] }, inviteExpires: { $gt: new Date() }, role: { $ne: "owner" } }).select("name email role inviteToken").lean();
+  for (const u of pending) {
+    const r = await inviteEmail(ctx.company, ctx.user.name, { name: u.name ?? "", email: u.email, role: u.role }, u.inviteToken!, false);
+    if (r.queued) n++;
+  }
   for (const s of staff) {
     if (linked.has(String(s._id)) || linked.has(s.email ?? "")) continue;
     const role = ["intern", "nysc", "apprentice"].includes(s.staffType ?? "") ? "intern" : "employee";
     try {
       const t = await createInvite(ctx.company._id, { name: s.name, email: s.email ?? "", role, employeeId: s._id, invitedBy: ctx.user.name });
       // Many at once: queued, and sent in batches by the email worker
-      await sendInvite(ctx.company, ctx.user.name, { name: s.name, email: s.email ?? "", role }, t, false);
+      await inviteEmail(ctx.company, ctx.user.name, { name: s.name, email: s.email ?? "", role }, t, false);
       n++;
     } catch { /* already has an account */ }
   }
@@ -262,13 +301,20 @@ export async function requestPlan(fd: FormData) {
   end.setUTCDate(end.getUTCDate() - 1);
   await Invoice.create({
     companyId: ctx.company._id, number, period: `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`, planKey: plan.key, amount, vat: Math.round((amount * vatPct) / 100), status: "due",
-    issuedAt: now, dueAt: new Date(now.getTime() + 7 * 864e5), method: str(fd, "method") || "transfer", periodStart: now, periodEnd: end,
+    issuedAt: now, dueAt: new Date(now.getTime() + 7 * 864e5), method: str(fd, "method") === "paystack" ? "card" : str(fd, "method") || "transfer", periodStart: now, periodEnd: end,
     // Paying it switches the company to this plan (see the owner console's markPaid)
     kind: "plan_change", cycle: yearly ? "yearly" : "monthly",
     lines: [{ description: `${plan.name} plan`, detail: yearly ? "12 months, billed yearly" : `${plan.minPeople}–${plan.maxPeople} people`, qty: 1, price: amount }],
   });
   await platformEvent("plan", `${ctx.company.name} asked to move to the ${plan.name} plan (${yearly ? "yearly" : "monthly"}), invoice ${number}`, ctx.company._id, ctx.user.name);
   await log(ctx, "Requested plan change", `${plan.name} · ${yearly ? "yearly" : "monthly"} · ${number}`);
+  /* Paying online straight away with Paystack (card, bank transfer or USSD). */
+  if (str(fd, "method") === "paystack" && paystackReady()) {
+    let url = "";
+    try { url = await startPayment({ number, amount, vat: Math.round((amount * vatPct) / 100) }, ctx.user.email, hrLink("/settings/billing/paid")); } catch (e) { console.error("[paystack] start", e); }
+    if (url) redirect(url);
+    done(`/settings/billing/invoices/${number}`, "Invoice created, but we couldn’t reach Paystack just now. Use Pay now on the invoice in a minute, or pay by bank transfer.");
+  }
   done(`/settings/billing/done?inv=${number}`, `Request sent for the ${plan.name} plan.`);
 }
 

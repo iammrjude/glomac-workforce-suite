@@ -1,3 +1,4 @@
+// apps/hr/app/(app)/leave/calendar/page.tsx
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, TriangleAlert, Users } from "lucide-react";
@@ -5,7 +6,7 @@ import { Employee, LeaveRequest } from "@workforce/db";
 import { Avatar, cn, Kpi, KpiGrid, LinkBtn, PageHead } from "@/components/ui";
 import { sp } from "@/lib/data";
 import { publicHolidays } from "@/lib/holidays";
-import { getCtx } from "@/lib/session";
+import { getCtx, isStaffLike } from "@/lib/session";
 import { cap, range } from "@/lib/time";
 
 export const instant = false;
@@ -29,7 +30,7 @@ export default async function TeamCalendarPage({ searchParams }: PageProps<"/lea
   const scope: Record<string, unknown> = { companyId: cid, status: { $ne: "exited" } };
   let title = "Everyone";
   if (ctx.role === "manager" && me) { scope.$or = [{ managerId: me._id }, { mentorId: me._id }, { _id: me._id }]; title = `${me.department || "Your"} team`; }
-  else if ((ctx.role === "employee" || ctx.role === "intern") && me) { scope.department = me.department; title = me.department || "Your team"; }
+  else if ((isStaffLike(ctx.role)) && me) { scope.department = me.department; title = me.department || "Your team"; }
   const people = await Employee.find(scope).select("name jobTitle department").sort({ name: 1 }).lean();
   const leave = await LeaveRequest.find({ companyId: cid, employeeId: { $in: people.map((p) => p._id) }, status: { $in: ["approved", "pending"] }, start: { $lte: last }, end: { $gte: first } }).lean();
   const hols = publicHolidays(y).filter((h) => h.date.getUTCMonth() === mo - 1);

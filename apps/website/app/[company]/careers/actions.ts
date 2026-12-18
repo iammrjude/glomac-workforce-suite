@@ -6,6 +6,7 @@ import { Application } from "@workforce/db";
 import { brandOf, queueEmail } from "@workforce/email";
 import { EMAIL_RE, db, str } from "@/lib/db";
 import { getCompany, getOpenJob } from "@/lib/company";
+import { spamProblem } from "@/lib/spam";
 
 export type ApplyState = { error?: string; values?: Record<string, string> };
 
@@ -36,6 +37,8 @@ export async function apply(slug: string, jobId: string, internship: boolean, _p
   const job = company ? await getOpenJob(String(company._id), jobId) : null;
   if (!company || !job || Boolean(job.isInternship) !== internship) return fail("This role is no longer open.");
   await db();
+  const spam = await spamProblem(fd, "apply");
+  if (spam) return fail(spam);
   const email = values.email!.toLowerCase();
   if (await Application.exists({ jobId: job._id, email })) return fail("You have already applied for this role with this email.");
   const now = new Date();

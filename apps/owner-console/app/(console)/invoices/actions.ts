@@ -2,9 +2,10 @@
 "use server";
 
 import { Company, Invoice, nextInvoiceNumber, Plan, paystackFee, platformEvent, platformSettings } from "@workforce/db";
+import { recordInvoicePayment } from "@workforce/email";
 import { date, done, fail, log, mutCtx, num, str } from "@/lib/actions";
 import { idOrNull, isOverdue, naira, total } from "@/lib/data";
-import { emailInvoice, emailReceipt, remind } from "@/lib/billing";
+import { emailInvoice, remind } from "@/lib/billing";
 
 const METHODS = ["card", "transfer", "ussd", "bank"] as const;
 
@@ -44,33 +45,11 @@ export async function markPaid(fd: FormData) {
   if (!method) fail(back, "Choose how they paid.");
   const paidAt = date(fd, "paidAt") ?? new Date();
   if (paidAt.getTime() > Date.now() + 864e5) fail(back, "The payment date can’t be in the future.");
-  inv.status = "paid";
-  inv.paidAt = paidAt;
-  inv.method = method === "bank" ? "transfer" : method;
-  inv.fee = method === "bank" ? 0 : paystackFee(total(inv), method);
-  inv.reference = str(fd, "reference").slice(0, 80);
-  inv.failedAt = undefined;
-  inv.failReason = "";
-  await inv.save();
-  const company = await Company.findById(inv.companyId);
-  let changed = "";
-  if (company && inv.kind === "plan_change" && inv.planKey) {
-    // Paying a plan-change invoice moves them to that plan, ends any trial, and starts regular invoices after this period
-    const plan = await Plan.findOne({ key: inv.planKey }).lean();
-    company.planKey = inv.planKey;
-    if (inv.cycle) company.billing = inv.cycle;
-    if (company.status === "trial") { company.status = "active"; company.trialEndsAt = undefined; }
-    if (inv.periodEnd) company.nextInvoiceAt = new Date(Date.UTC(inv.periodEnd.getUTCFullYear(), inv.periodEnd.getUTCMonth(), inv.periodEnd.getUTCDate() + 1));
-    await company.save();
-    changed = ` ${company.name} is now on the ${plan?.name ?? inv.planKey} plan.`;
-  }
-  if (company && company.status === "read_only") {
-    const stillLate = (await Invoice.find({ companyId: company._id, status: { $ne: "paid" }, void: { $ne: true } }).lean()).some((i) => isOverdue(i));
-    if (!stillLate) { company.status = "active"; company.trialEndsAt = undefined; await company.save(); }
-  }
-  await emailReceipt(inv);
+  const m = method === "bank" ? "transfer" : method;
+  /* The same steps as a Paystack payment: plan change, reopen a read-only workspace, receipt email. */
+  const r = await recordInvoicePayment(inv, { method: m, paidAt, reference: str(fd, "reference"), fee: method === "bank" ? 0 : paystackFee(total(inv), method), by: ctx.user.name });
   await log(ctx, "Marked invoice as paid", `${inv.number} · ${method}`, inv.companyId);
-  await platformEvent("payment", `${company?.name ?? "A company"} paid ${inv.number}`, inv.companyId, ctx.user.name);
+  const changed = r.planChanged && r.company ? ` ${r.company.name} is now on the ${r.planChanged} plan.` : "";
   done(`/invoices/${inv.number}`, `${inv.number} marked as paid. A receipt has been sent to the owner.${changed}`);
 }
 

@@ -1,10 +1,18 @@
-import { Company, Employee, Payslip, PayrollRun } from "@workforce/db";
-import { csv, exportScope } from "../../csv";
+// apps/hr/app/api/export/payroll/[period]/route.ts
+import { Company, connect, Employee, Payslip, PayrollRun, User } from "@workforce/db";
+import { getSession } from "@/lib/session";
+import { csv } from "../../csv";
 
 /** Files for a payroll run: payment schedule, payroll report, pension and PAYE schedules (CSV, opens in Excel). */
 export async function GET(req: Request, { params }: RouteContext<"/api/export/payroll/[period]">) {
-  const sc = await exportScope();
-  if (!sc || sc.ids) return new Response("Not allowed", { status: 403 });
+  /* Company Owner, HR Officer, Finance Officer, Auditor and payroll deputies (not Line Managers). */
+  const s = await getSession();
+  if (!s?.cid) return new Response("Not allowed", { status: 403 });
+  await connect();
+  const [user, co] = await Promise.all([User.findById(s.uid).select("role status sessionVersion").lean(), Company.findById(s.cid).select("payrollDeputies").lean()]);
+  const deputy = (co?.payrollDeputies ?? []).map(String).includes(s.uid);
+  if (!user || user.status !== "active" || (s.sv ?? 0) !== (user.sessionVersion ?? 0) || !(["owner", "hr", "finance", "auditor"].includes(user.role) || deputy)) return new Response("Not allowed", { status: 403 });
+  const sc = { cid: s.cid };
   const { period } = await params;
   const kind = new URL(req.url).searchParams.get("kind") ?? "payslips";
   const run = await PayrollRun.findOne({ companyId: sc.cid, period }).lean();

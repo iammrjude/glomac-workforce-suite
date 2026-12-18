@@ -1,3 +1,4 @@
+// apps/website/app/(marketing)/pricing/page.tsx
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Check } from "lucide-react";
@@ -13,10 +14,10 @@ const naira = (n: number) => "₦" + n.toLocaleString("en-NG");
 
 /** Shown while the live prices load (and if the database can't be reached). */
 const DEFAULT_CARDS: Card[] = [
-  { name: "Free", price: "₦0", size: "1–10 people", items: ["Core HR and leave", "Mobile app", "1 admin"], cta: "Start free" },
-  { name: "Small", price: "₦50,000", size: "11–50 people · or ₦500,000 a year", items: ["Payroll and filings", "Recruitment", "5 admins"], cta: "Start 14-day trial", popular: true },
-  { name: "Medium", price: "₦120,000", size: "51–150 people · or ₦1,200,000 a year", items: ["Reviews and training", "Interns and logbooks", "Kiosk clock-in"], cta: "Start 14-day trial" },
-  { name: "Large", price: "₦280,000", size: "151–500 people · or ₦2,800,000 a year", items: ["Custom approval chains", "API access", "Priority support"], cta: "Start 14-day trial" },
+  { name: "Free", price: "₦0", size: "1–10 people", items: ["Up to 10 people", "All features", "Works on any phone", "Email support"], cta: "Start free" },
+  { name: "Small", price: "₦50,000", size: "11–50 people · or ₦500,000 a year", items: ["11 to 50 people", "All features", "Email support"], cta: "Start 14-day trial", popular: true },
+  { name: "Medium", price: "₦120,000", size: "51–150 people · or ₦1,200,000 a year", items: ["51 to 150 people", "All features", "Email and phone support"], cta: "Start 14-day trial" },
+  { name: "Large", price: "₦280,000", size: "151–500 people · or ₦2,800,000 a year", items: ["151 to 500 people", "All features", "Priority support"], cta: "Start 14-day trial" },
 ];
 
 function Cards({ cards }: { cards: Card[] }) {
@@ -65,7 +66,7 @@ async function LiveCalculator() {
 
 const FAQ = [
   ["What counts as a seat?", "Each full-time, contract, part-time or consultant worker is one seat. Interns, NYSC members, apprentices and casual workers are half a seat."],
-  ["What happens if we grow past our plan?", "We warn you at 90%. At 100% you get 15 days to upgrade before new people can’t be added."],
+  ["What happens if we grow past our plan?", "Nothing stops working. We’ll contact you to move you to the plan that fits your size."],
   ["How do we pay?", "By card, bank transfer or USSD through Paystack. Every invoice includes 7.5% VAT."],
   ["Can we leave?", "Yes. Export all your data to Excel at any time and cancel from Plan and billing."],
 ];
@@ -73,12 +74,12 @@ const FAQ = [
 export default function Pricing() {
   return (
     <>
-      <PageHero center eyebrow="Pricing" title="One price for your whole company" lead="Pick a plan by size. Every plan includes the mobile app, unlimited managers and free setup help." />
+      <PageHero center eyebrow="Pricing" title="One price for your whole company" lead="Pick a plan by the size of your company. Every plan includes all features, works on any phone, and comes with free setup help." />
       <section className="py-12 sm:py-16">
         <Wrap className="flex flex-col gap-5">
           <Suspense fallback={<Cards cards={DEFAULT_CARDS} />}><LiveCards /></Suspense>
           <div className="flex flex-col gap-4 rounded-[14px] border border-line bg-white p-6 sm:flex-row sm:items-center sm:justify-between">
-            <div><h3 className="text-lg font-bold">Enterprise · 501+ people</h3><p className="mt-1 text-muted">Single sign-on, self-hosting, a dedicated manager and a custom contract.</p></div>
+            <div><h3 className="text-lg font-bold">Enterprise · 501+ people</h3><p className="mt-1 text-muted">All features, a dedicated manager and a custom contract.</p></div>
             <ButtonLink href="/contact?topic=demo" variant="navy">Talk to sales</ButtonLink>
           </div>
         </Wrap>

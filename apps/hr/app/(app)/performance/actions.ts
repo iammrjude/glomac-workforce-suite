@@ -1,8 +1,10 @@
+// apps/hr/app/(app)/performance/actions.ts
 "use server";
 
 import { Certificate, Course, Employee, Goal, issueCertificate, notify, Review, ReviewCycle } from "@workforce/db";
 import { date, done, fail, log, mutCtx, num, str, strs } from "@/lib/actions";
 import { idOrNull } from "@/lib/data";
+import { isStaffLike } from "@/lib/session";
 
 const back = (fd: FormData, f: string) => (str(fd, "back").startsWith("/") ? str(fd, "back") : f);
 
@@ -87,7 +89,7 @@ export async function createGoal(fd: FormData) {
     const e = await Employee.findById(who).select("managerId").lean();
     if (String(e?.managerId) !== String(ctx.employee._id)) fail("/goals", "Managers can only set goals for their own team.");
   }
-  if ((ctx.role === "employee" || ctx.role === "intern") && String(who) !== String(ctx.employee?._id)) fail("/goals", "You can only add goals for yourself.");
+  if ((isStaffLike(ctx.role)) && String(who) !== String(ctx.employee?._id)) fail("/goals", "You can only add goals for yourself.");
   await Goal.create({ companyId: ctx.company._id, employeeId: who, title, due: date(fd, "due") });
   done(back(fd, "/goals"), "Goal added.");
 }

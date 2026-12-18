@@ -1,3 +1,4 @@
+// apps/website/app/(marketing)/security/page.tsx
 import type { Metadata } from "next";
 import { Database, EyeOff, FileCheck2, KeyRound, Lock, ScrollText, Server, Users, type LucideIcon } from "lucide-react";
 import { ButtonLink, PageHero, Wrap } from "@/components/ui";
@@ -7,12 +8,12 @@ export const metadata: Metadata = { title: "Security and data protection" };
 const POINTS: Array<[string, string, LucideIcon]> = [
   ["Your data stays yours", "Each company has its own private workspace. We never sell or share your data, and you can export everything at any time.", Lock],
   ["Glomac can’t look without permission", "Our support team sees your data only when your admin grants time-limited access. Every action goes in your audit log.", EyeOff],
-  ["Right people, right access", "Ten roles, from employee to owner, auditor and university supervisor. Salaries are hidden from managers unless you choose otherwise.", Users],
-  ["Approvals and audit trail", "Leave, offers, salary changes, payroll and bank detail changes follow your approval chain, with who, what and when recorded.", ScrollText],
-  ["Sign-in protection", "Two-factor sign-in, Google or Microsoft single sign-on, automatic sign-out and phone-code sign-in for staff without email.", KeyRound],
+  ["Right people, right access", "Clear roles, from staff member to company owner, finance officer, auditor and school supervisor. Salaries are hidden from managers.", Users],
+  ["Approvals and audit trail", "Leave, timesheets, offers and payroll follow clear approval steps, with who, what and when recorded.", ScrollText],
+  ["Sign-in protection", "Two-factor sign-in by emailed code, account lockout after repeated wrong passwords, and automatic sign-out.", KeyRound],
   ["Nigeria Data Protection Act", "A data processing agreement with every customer, data minimisation, and a set retention period after an account ends.", FileCheck2],
   ["Backups and availability", "Encrypted backups every day, monitoring, and a status page for any incident.", Database],
-  ["Hosted or self-hosted", "Use our cloud, or on Enterprise run it on your own servers with a licence key.", Server],
+  ["Hosted for you", "Runs securely in the cloud, so there is nothing to install or maintain.", Server],
 ];
 
 export default function Security() {

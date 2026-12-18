@@ -1,3 +1,4 @@
+// apps/website/app/(signup)/sign-up/form.tsx
 "use client";
 
 import Link from "next/link";
@@ -6,6 +7,7 @@ import { CheckBox, Field, Select } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { Note } from "@/components/ui";
 import { signUp, type SignUpState } from "./actions";
+import { SpamGuard } from "@/components/spam-guard";
 
 /** Turns any text into a web-address name: "Acme Nigeria Ltd" → "acme-nigeria-ltd". */
 function toSlug(text: string) {
@@ -29,6 +31,7 @@ export function SignUpForm({ signInUrl }: { signInUrl: string }) {
         <p className="mt-1.5 text-muted">Already have one? <a href={signInUrl} className="font-semibold text-teal">Sign in</a></p>
       </div>
       <form action={action} className="flex flex-col gap-4" noValidate>
+      <SpamGuard />
         {state.error ? <Note tone="coral">{state.error}</Note> : null}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Your name" name="name" required placeholder="Adaeze Nwosu" autoComplete="name" defaultValue={v.name} />

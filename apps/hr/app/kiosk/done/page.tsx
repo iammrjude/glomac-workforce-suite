@@ -1,7 +1,8 @@
+// apps/hr/app/kiosk/done/page.tsx
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CheckCircle2, LogOut } from "lucide-react";
-import { Employee } from "@workforce/db";
+import { Employee, rulesOf } from "@workforce/db";
 import { hm, week } from "@/lib/clock";
 import { firstName, idOrNull, nowMs, sp } from "@/lib/data";
 import { getKiosk } from "@/lib/kiosk";
@@ -21,7 +22,7 @@ export default async function KioskDone({ searchParams }: PageProps<"/kiosk/done
   const kind = sp(q.kind), at = new Date(sp(q.at) || nowMs());
   const w = await week(k.company._id, e._id);
   const diff = Number(sp(q.diff) || 0), mins = Number(sp(q.mins) || 0);
-  const note = kind === "in" ? (diff > 15 ? `${diff} minutes late` : diff < 0 ? `${-diff} minutes early` : "On time") : kind === "out" ? `${hm(mins)} today` : "You’ve already clocked in and out today";
+  const note = kind === "in" ? (diff > rulesOf(k.company).lateAfterMinutes ? `${diff} minutes late` : diff < 0 ? `${-diff} minutes early` : "On time") : kind === "out" ? `${hm(mins)} today` : "You’ve already clocked in and out today";
   return (
     <KioskFrame company={k.company} location={k.location}>
       <meta httpEquiv="refresh" content="6;url=/kiosk" />

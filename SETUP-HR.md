@@ -76,14 +76,31 @@ Every password is `Password123!`. Every Acme kiosk PIN is `1234`. New owners fro
 | Clock-in tablet | `/kiosk` (set up from Attendance → "Set up a kiosk on this device") |
 | Public links | `/accept/<token>` (offers and placements), `/supervisor/<token>` (school supervisors), `/invite/<token>` |
 
+## Paystack (online invoice payments)
+
+1. Open a Paystack business account. Test keys are available straight away; live keys come after Paystack verifies the business.
+2. In Vercel, HR app project → Settings → Environment Variables, add `PAYSTACK_SECRET_KEY` (`sk_test_…` to test, `sk_live_…` for real payments), then redeploy.
+3. In Paystack → Settings → API keys & webhooks, set the webhook URL to `https://<HR app address>/api/paystack/webhook`.
+4. Test: open an unpaid invoice in **Settings → Plan & billing**, press **Pay now**, and pay with one of Paystack's test cards. The invoice is marked paid, a receipt is emailed, and a read-only workspace reopens.
+
+Every payment is double-checked with Paystack before an invoice is marked paid, webhook messages must carry Paystack's signature, and an invoice is never marked paid twice.
+
+## Company settings worth knowing
+
+- **Settings → Company → Work rules** (Company Owner or HR Officer): late after (15 min), overtime after (40 h a week) and rate (1.5×), payday (the 28th, or the last working day), and the kiosk photo check (off; photos kept 30 days, 7 to 90).
+- **Settings → Company → Branch locations:** set a branch's location and allowed distance (200 m by default, 50 m to 2 km) to turn on the location check for phone clock-in. Branches without a location have no check. Tick **Can clock in from anywhere** on a staff record for field staff.
+- **Settings → Approval steps:** shows who approves what. The Company Owner names up to two **payroll deputies** here.
+- **Finance Officer:** give this title in **Settings → Users** (or on a staff record) to the person who confirms the payroll Finance check. Without one, the HR Officer confirms it and the record says so.
+- **Payroll steps:** HR Officer prepares and checks → Finance Officer checks → Company Owner (or a deputy) gives the final approval → HR Officer pays and marks it paid. Whoever prepared a payroll can never give its final approval.
+
 ## Not connected yet
 
 These parts are built but need an outside service before they work for real:
 
 - **Email** is built (`packages/email`) and goes out once the SMTP settings are set: see [SETUP-EMAIL.md](SETUP-EMAIL.md). Without them, emails are written to the server log (`[email:…]`) and test sites show links and codes on screen.
 - **SMS and WhatsApp** are switched off. Sign-in codes and two-factor codes are emailed instead. See "Planned: SMS and WhatsApp" in the README.
-- **Payments.** Paystack isn't connected. "Change plan" creates a due invoice (numbered `INV-YYYY-NNNN`) to pay by bank transfer, and Glomac marks it paid in the owner console.
+- **Payments (Paystack).** Built. Add `PAYSTACK_SECRET_KEY` to the HR app (see below) and **Pay now** appears on unpaid invoices: card, bank transfer or USSD. Until then, invoices are paid by bank transfer and Glomac marks them paid in the owner console.
 - **File uploads.** Documents, CVs and logos keep their names only, not the files.
-- **Integrations** (WhatsApp, Slack, accounting, bank, job boards) are "ask Glomac to connect" requests.
+- **Integrations** (Slack, accounting, bank, job boards and others) are "ask Glomac to connect" requests. WhatsApp and SMS are planned for later.
 - **Offline kiosk.** The clock-in tablet needs an internet connection.
 - The bank payment file only has the last 4 digits of account numbers, because full numbers aren't stored.
