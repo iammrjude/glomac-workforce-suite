@@ -1,3 +1,4 @@
+// apps/hr/app/(app)/dashboard/auditor.tsx
 import Link from "next/link";
 import { Download, Eye, Landmark, ShieldCheck, Wallet } from "lucide-react";
 import { AuditLog, Employee, PayrollRun } from "@workforce/db";
@@ -39,7 +40,7 @@ export async function AuditorDashboard({ ctx }: { ctx: Ctx }) {
                     <td><Link href={`/payroll/${r.period}`} className="font-semibold text-ink no-underline">{formatPeriod(r.period)}</Link></td>
                     <td className="num">{naira(r.gross)}</td><td className="num">{naira(r.net)}</td>
                     <td><Badge tone={PAYROLL_STEP[r.status]?.[1]}>{r.status === "paid" ? `Paid ${formatDate(r.payDate).replace(/ \d{4}$/, "")}` : PAYROLL_STEP[r.status]?.[0]}</Badge></td>
-                    <td><LinkBtn href={`/api/payroll/${r.period}/bank`} small prefetch={false}>Pack</LinkBtn></td>
+                    <td><LinkBtn href={`/api/export/payroll/${r.period}?kind=bank`} small prefetch={false}>Pack</LinkBtn></td>
                   </tr>
                 ))}
                 {!runs.length ? <tr><td colSpan={5} className="text-muted">No payroll runs this year.</td></tr> : null}
