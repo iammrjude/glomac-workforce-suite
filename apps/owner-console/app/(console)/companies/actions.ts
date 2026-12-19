@@ -77,6 +77,8 @@ export async function setSuspended(fd: FormData) {
   const on = str(fd, "suspend") === "1";
   if (on && ctx.role !== "owner") fail(`/companies/${c._id}`, "Only the console owner can suspend a company.");
   c.status = on ? "suspended" : c.trialEndsAt && c.trialEndsAt.getTime() > Date.now() ? "trial" : "active";
+  // Suspended by the Console Owner: paying an invoice doesn't lift it; only reactivating here does.
+  c.lockReason = on ? "console" : "";
   await c.save();
   await log(ctx, on ? "Suspended workspace" : "Reactivated workspace", str(fd, "reason").slice(0, 200), c._id);
   await platformEvent("company", `${c.name} was ${on ? "suspended" : "reactivated"}`, c._id, ctx.user.name);

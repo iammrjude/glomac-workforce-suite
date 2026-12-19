@@ -21,13 +21,24 @@ const range = (p: { minPeople?: number | null; maxPeople?: number | null }) => (
 export default async function BillingPage() {
   const ctx = await requireRole(["owner", "hr"]);
   const c = ctx.company;
+  if (c.isGlomac) {
+    // Glomac's own workspace is never billed: no plan, seats or invoices to show.
+    return (
+      <>
+        <PageHead title="Plan and billing" sub={c.name} crumbs={[{ label: "Settings" }]} />
+        <Card title="Glomac’s own workspace">
+          <p className="text-[14px] text-muted">This workspace is never billed. All features are on, and there’s no limit on the number of staff.</p>
+        </Card>
+      </>
+    );
+  }
   const [plans, invoices, use] = await Promise.all([Plan.find({ active: true }).sort({ minPeople: 1 }).lean(), Invoice.find({ companyId: c._id }).sort({ issuedAt: -1 }).limit(24).lean(), seatUsage(c._id, c.planKey ?? "free")]);
   const plan = use.plan;
   const yearly = c.billing === "yearly";
   const price = plan ? (yearly ? plan.priceYearly : plan.priceMonthly) : 0;
   const next = plans.find((p) => p.priceMonthly > (plan?.priceMonthly ?? 0) && p.minPeople > (plan?.minPeople ?? -1));
   const left = Math.max(0, use.max - use.seats);
-  const due = invoices.filter((i) => i.status !== "paid");
+  const due = invoices.filter((i) => i.status !== "paid" && !i.void);
   const online = paystackReady();
   return (
     <>
@@ -63,7 +74,7 @@ export default async function BillingPage() {
           empty="No invoices yet."
           cols={[{ label: "Invoice" }, { label: "Date", hide: "md" }, { label: "Item", hide: "md" }, { label: "Amount", num: true }, { label: "Status" }, { label: "" }]}
           rows={invoices.map((i) => {
-            const st = <Badge tone={i.status === "paid" ? "green" : i.status === "overdue" ? "coral" : "gold"}>{i.status === "paid" ? "Paid" : i.status === "overdue" ? "Overdue" : "Due"}</Badge>;
+            const st = i.void ? <Badge tone="gray">Cancelled</Badge> : <Badge tone={i.status === "paid" ? "green" : i.status === "overdue" ? "coral" : "gold"}>{i.status === "paid" ? "Paid" : i.status === "overdue" ? "Overdue" : "Due"}</Badge>;
             const pay = online && i.status !== "paid" && !i.void ? <form key="p" action={payInvoice}><input type="hidden" name="number" value={i.number} /><Submit small pending="Opening…">Pay now</Submit></form> : null;
             const item = `${plans.find((p) => p.key === i.planKey)?.name ?? i.planKey} plan · ${invoicePeriod(i.period)}`;
             return { key: i.number, href: `/settings/billing/invoices/${i.number}`, cells: [<span key="n" className="inline-flex items-center gap-2 font-semibold"><FileText size={15} className="text-muted" aria-hidden />{i.number}</span>, i.issuedAt ? dlong(i.issuedAt) : "", item, naira((i.amount ?? 0) + (i.vat ?? 0)), st, pay], phone: { title: i.number, sub: `${item} · ${naira((i.amount ?? 0) + (i.vat ?? 0))}`, right: st, meta: pay ?? undefined } };

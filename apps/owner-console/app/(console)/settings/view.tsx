@@ -1,9 +1,10 @@
+// apps/owner-console/app/(console)/settings/view.tsx
 import Link from "next/link";
 import { AlertTriangle, Plus } from "lucide-react";
 import { platformSettings, User } from "@workforce/db";
 import { Avatar, Badge, Card, LinkBtn, Note, PageHead } from "@/components/ui";
 import { Submit } from "@/components/client";
-import { gatewayText } from "@/lib/data";
+import { paymentStatus, PAY_MODE_TEXT } from "@/lib/payments";
 import type { Ctx } from "@/lib/session";
 import { saveBusiness } from "./actions";
 
@@ -11,7 +12,7 @@ export const ROLE_TEXT: Record<string, string> = { owner: "Owner · full access"
 
 /** O10: owner settings. */
 export async function Settings({ ctx }: { ctx: Ctx }) {
-  const [s, team] = await Promise.all([platformSettings(), User.find({ role: "glomac_admin" }).sort({ createdAt: 1 }).select("name email consoleRole status").lean()]);
+  const [s, pay, team] = await Promise.all([platformSettings(), paymentStatus(), User.find({ role: "glomac_admin" }).sort({ createdAt: 1 }).select("name email consoleRole status").lean()]);
   const b = s.business!;
   const bill = s.billing!;
   const missing = [!b.rcNumber && "RC number", !b.tin && "TIN", !b.bankAccount && "bank details"].filter(Boolean) as string[];
@@ -39,12 +40,22 @@ export async function Settings({ ctx }: { ctx: Ctx }) {
         <Card title="Billing rules" action={<Link href="/settings/billing">Edit</Link>}>
           <dl className="list">
             {([["VAT on invoices", `${bill.vatPercent ?? 7.5}%`], ["Payment terms", bill.terms || "Due on issue"], ["Read-only after", `${bill.readOnlyAfterDays ?? 30} days overdue`], ["Suspend after", `${bill.suspendAfterDays ?? 60} days overdue`],
-              ["Reminders", bill.autoReminders === false ? "Off" : `Day ${days}`], ["Payment gateway", gatewayText()], ["Card fee", bill.cardFee || "—"]] as const).map(([k, v]) => (
+              ["Reminders", bill.autoReminders === false ? "Off" : `Day ${days}`], ["Card fee", bill.cardFee || "—"]] as const).map(([k, v]) => (
               <div key={k} className="justify-between gap-4"><dt className="text-sm">{k}</dt><dd className="m-0 text-right text-[13.5px] font-semibold">{v}</dd></div>
             ))}
           </dl>
         </Card>
       </div>
+      <Card title="Online payments (Paystack)" sub="Set in the HR workspace’s Vercel settings: see SETUP-PAYMENTS.md" action={<Badge tone={pay.mode === "live" ? "green" : pay.mode === "test" ? "gold" : pay.mode === "off" ? "gray" : "coral"}>{PAY_MODE_TEXT[pay.mode]}</Badge>}>
+        {pay.mode === "test" && pay.production ? <Note tone="coral" icon={AlertTriangle} className="mb-3">The live site is still using a Paystack <b>test</b> key: clients can’t pay real money. Put the <b>sk_live_</b> key in the HR workspace’s settings and redeploy it.</Note> : null}
+        {pay.mode === "unknown" ? <Note tone="coral" icon={AlertTriangle} className="mb-3">The console couldn’t reach the HR workspace to check. Make sure NEXT_PUBLIC_HR_URL is right in the console’s settings.</Note> : null}
+        <dl className="list">
+          <div className="justify-between gap-4"><dt className="text-sm">What clients see</dt><dd className="m-0 text-right text-[13.5px] font-semibold">{pay.mode === "test" || pay.mode === "live" ? "Pay now (card, bank transfer, USSD) and bank transfer" : "Bank transfer only; mark invoices paid here"}</dd></div>
+          <div className="justify-between gap-4"><dt className="text-sm">Webhook address for Paystack</dt><dd className="m-0 text-right font-mono text-[12.5px] break-all">{pay.webhook}</dd></div>
+          <div className="justify-between gap-4"><dt className="text-sm">Bank account on invoices</dt><dd className="m-0 text-right text-[13.5px] font-semibold">{b.bankAccount || "Not added yet"}</dd></div>
+        </dl>
+        <p className="mt-3 text-[13px] text-muted">To switch from test to live, change only the key in the HR workspace’s settings (sk_test_ → sk_live_), and add the webhook address above in Paystack’s live settings. No code changes.</p>
+      </Card>
       <div className="grid items-start gap-5 xl:grid-cols-2">
         <Card title="Glomac team access" action={<LinkBtn small href="/settings/team/new" icon={Plus}>Invite</LinkBtn>}>
           <ul className="list">

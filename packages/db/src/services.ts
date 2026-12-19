@@ -7,6 +7,13 @@ import {
 } from "./models.ts";
 import { calculatePay } from "./payroll.ts";
 
+/** Interns, NYSC members, apprentices and casual workers count as half a seat; people who have left are free. */
+export const HALF_SEAT = ["intern", "nysc", "apprentice", "casual"];
+export async function seatsOf(companyId: Types.ObjectId | string) {
+  const people = await Employee.find({ companyId, status: { $ne: "exited" } }).select("staffType").lean();
+  return people.reduce((s, p) => s + (HALF_SEAT.includes(p.staffType ?? "") ? 0.5 : 1), 0);
+}
+
 export const oid = (id: string | Types.ObjectId) => (typeof id === "string" ? new Types.ObjectId(id) : id);
 export const isValidId = (id: unknown): id is string => typeof id === "string" && Types.ObjectId.isValid(id) && id.length === 24;
 

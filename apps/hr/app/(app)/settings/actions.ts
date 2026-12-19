@@ -7,6 +7,7 @@ import { idOrNull } from "@/lib/data";
 import { hrLink, inviteEmail, sendQueuedSoon } from "@/lib/emails";
 import { paystackReady, startPayment } from "@/lib/paystack";
 import { redirect } from "next/navigation";
+import { getCtx } from "@/lib/session";
 
 const ADMIN = ["owner", "hr"] as const;
 const COLOR = /^#[0-9a-f]{6}$/i;
@@ -288,9 +289,18 @@ export async function saveSecurity(fd: FormData) {
 
 /** N3: ask to move to another plan. Payments are not connected yet, so Glomac sends an invoice. */
 export async function requestPlan(fd: FormData) {
-  const ctx = await mutCtx(["owner", "hr"]);
-  const plan = await Plan.findOne({ key: str(fd, "plan") }).lean();
+  // Not mutCtx: choosing and paying for a plan must work while the workspace is read-only or suspended, because paying is how it reopens.
+  const ctx = await getCtx();
+  if (ctx.role !== "owner" && ctx.role !== "hr") redirect("/no-access");
+  if (ctx.company.isGlomac) fail("/settings/billing", "Glomac’s own workspace is never billed.");
+  const plan = await Plan.findOne({ key: str(fd, "plan"), active: true, priceMonthly: { $gt: 0 } }).lean();
   if (!plan) fail("/settings/billing", "Choose a plan.");
+  // Only one plan request at a time: an earlier unpaid request is cancelled, so it can't be paid by mistake or chased later.
+  const old = await Invoice.find({ companyId: ctx.company._id, kind: "plan_change", status: { $ne: "paid" }, void: { $ne: true } }).select("number").lean();
+  if (old.length) {
+    await Invoice.updateMany({ _id: { $in: old.map((i) => i._id) } }, { $set: { void: true } });
+    await platformEvent("invoice", `${ctx.company.name}: earlier plan request ${old.map((i) => i.number).join(", ")} cancelled by a new request`, ctx.company._id, ctx.user.name);
+  }
   const yearly = str(fd, "period") === "yearly";
   const amount = yearly ? plan.priceYearly : plan.priceMonthly;
   const settings = await platformSettings();

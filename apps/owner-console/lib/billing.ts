@@ -1,9 +1,10 @@
 // apps/owner-console/lib/billing.ts
 import "server-only";
 import type { Types } from "mongoose";
-import { Company, Invoice, Licence, nextInvoiceNumber, Plan, platformEvent, platformSettings, syncAllTimesheets, User } from "@workforce/db";
+import { Company, Invoice, Licence, nextInvoiceNumber, Plan, platformEvent, platformSettings, seatsOf, syncAllTimesheets, User } from "@workforce/db";
 import { brandOf, emailReceipt, lagosDate, nextReportRun, ownerOf, PLATFORM_BRAND, queueEmail, urls, type AnyKind, type D, type Frequency } from "@workforce/email";
 import { DAY, daysLate, isOverdue, naira, total } from "./data";
+import { payNote } from "./payments";
 
 const first = (name?: string | null) => (name ?? "").trim().split(/\s+/)[0] || "there";
 const hr = (path: string) => `${urls.hr()}${path}`;
@@ -25,7 +26,7 @@ export async function remind(inv: InstanceType<typeof Invoice>, now = false) {
   const s = await platformSettings();
   const r = await toOwner(inv.companyId, "reminder", {
     company: c?.name ?? "your company", number: inv.number, amount: naira(total(inv)), due: inv.dueAt ? lagosDate(inv.dueAt, true) : "",
-    days: String(daysLate(inv)), readOnly: String(s.billing?.readOnlyAfterDays ?? 30), link: invoiceLink(inv.number),
+    days: String(daysLate(inv)), readOnly: String(s.billing?.readOnlyAfterDays ?? 30), link: invoiceLink(inv.number), pay: await payNote(inv.number),
   }, { now, dedupeKey: `reminder:${inv.number}:${inv.remindersSent.length + 1}` });
   inv.remindersSent.push(new Date());
   await inv.save();
@@ -37,7 +38,7 @@ export async function emailInvoice(inv: InstanceType<typeof Invoice>, now = fals
   const c = await Company.findById(inv.companyId).select("name").lean();
   const period = inv.periodStart && inv.periodEnd ? `${lagosDate(inv.periodStart)} – ${lagosDate(inv.periodEnd)}` : inv.period ?? "";
   return toOwner(inv.companyId, "invoice", {
-    company: c?.name ?? "your company", number: inv.number, amount: naira(total(inv)), period, due: inv.dueAt ? lagosDate(inv.dueAt, true) : "on receipt", link: invoiceLink(inv.number),
+    company: c?.name ?? "your company", number: inv.number, amount: naira(total(inv)), period, due: inv.dueAt ? lagosDate(inv.dueAt, true) : "on receipt", link: invoiceLink(inv.number), pay: await payNote(inv.number),
   }, { now, dedupeKey: `invoice:${inv.number}` });
 }
 
@@ -158,12 +159,18 @@ export async function billingRun(now = Date.now()) {
   const s = await platformSettings();
   const b = s.billing!;
   const roAfter = b.readOnlyAfterDays ?? 30, susAfter = b.suspendAfterDays ?? 60;
-  const out = { overdue: 0, reminders: 0, readOnly: 0, suspended: 0, trialsEnded: 0, keysExpired: 0 };
+  const out = { overdue: 0, reminders: 0, readOnly: 0, suspended: 0, trialsEnded: 0, movedToFree: 0, lapsed: 0, keysExpired: 0 };
 
   const unpaid = await Invoice.find({ status: { $ne: "paid" }, void: { $ne: true } });
   const worst = new Map<string, { late: number; number: string }>();
   for (const inv of unpaid) {
     if (!isOverdue(inv, now)) continue;
+    if (inv.kind === "plan_change") {
+      // A plan request nobody paid lapses: it is cancelled, never chased, and never locks the workspace.
+      inv.void = true; await inv.save(); out.lapsed++;
+      await platformEvent("invoice", `Plan request ${inv.number} lapsed unpaid and was cancelled`, inv.companyId, "Billing run");
+      continue;
+    }
     if (inv.status !== "overdue") { inv.status = "overdue"; await inv.save(); out.overdue++; }
     const late = daysLate(inv, now);
     const id = String(inv.companyId);
@@ -181,20 +188,28 @@ export async function billingRun(now = Date.now()) {
     if (c.lockPausedUntil && c.lockPausedUntil.getTime() > now) continue;
     const reason = `invoice ${number} is ${late} days overdue`;
     if (late >= susAfter && c.status !== "suspended") {
-      c.status = "suspended"; await c.save(); out.suspended++;
+      c.status = "suspended"; c.lockReason = "billing"; await c.save(); out.suspended++;
       await platformEvent("company", `${c.name} suspended: invoice ${late} days overdue`, c._id, "Billing run");
       await toOwner(c._id, "suspended", { company: c.name, reason, link: hr("/settings/billing") }, { dedupeKey: `suspended:${c._id}:${number}` });
     } else if (late >= roAfter && late < susAfter && c.status !== "read_only" && c.status !== "suspended") {
-      c.status = "read_only"; await c.save(); out.readOnly++;
+      c.status = "read_only"; c.lockReason = "billing"; await c.save(); out.readOnly++;
       await platformEvent("company", `${c.name} moved to read-only: invoice ${late} days overdue`, c._id, "Billing run");
       await toOwner(c._id, "read_only", { company: c.name, reason, link: hr("/settings/billing") }, { dedupeKey: `read-only:${c._id}:${number}` });
     }
   }
 
   const trials = await Company.find({ status: "trial", trialEndsAt: { $lt: new Date(now) }, isGlomac: { $ne: true } });
+  const free = await Plan.findOne({ key: "free", active: true }).select("maxPeople name").lean();
   for (const c of trials) {
-    // A trial that ends unpaid becomes read-only (nothing is deleted) until they pay for a plan
-    c.status = "read_only"; await c.save(); out.trialsEnded++;
+    // Small enough for the Free plan: the trial ends on Free, with nothing locked.
+    if (free && (await seatsOf(c._id)) <= (free.maxPeople ?? 10)) {
+      c.status = "active"; c.planKey = "free"; c.trialEndsAt = undefined; c.lockReason = ""; await c.save(); out.movedToFree++;
+      await platformEvent("trial", `${c.name}’s trial ended; it fits the ${free.name ?? "Free"} plan and stays active on it`, c._id, "Billing run");
+      await toOwner(c._id, "trial_free", { company: c.name, plan: free.name ?? "Free", max: String(free.maxPeople ?? 10), link: hr("/settings/billing") }, { dedupeKey: `trial-free:${c._id}` });
+      continue;
+    }
+    // Too big for Free: the trial ends read-only (nothing is deleted) until they pay for a plan
+    c.status = "read_only"; c.lockReason = "billing"; await c.save(); out.trialsEnded++;
     await platformEvent("trial", `${c.name}’s trial ended unpaid; the workspace is read-only`, c._id, "Billing run");
     await toOwner(c._id, "read_only", { company: c.name, reason: `${c.name}’s free trial ended on ${lagosDate(c.trialEndsAt!, true)}`, link: hr("/settings/billing") }, { dedupeKey: `trial-ended:${c._id}` });
   }

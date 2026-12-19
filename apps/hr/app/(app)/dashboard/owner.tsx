@@ -1,3 +1,4 @@
+// apps/hr/app/(app)/dashboard/owner.tsx
 import Link from "next/link";
 import { BookOpen, Briefcase, CalendarDays, Download, FileText, TrendingUp, Users, Wallet } from "lucide-react";
 import { Application, Course, Employee, Job, Offer, PayrollRun } from "@workforce/db";
@@ -125,11 +126,13 @@ export async function OwnerDashboard({ ctx }: { ctx: Ctx }) {
               {!waiting ? <li className="text-muted">Nothing is waiting for you.</li> : null}
             </ul>
           </Card>
-          <Card title="Plan usage" action={<Link href="/settings/billing" className="text-[13px] font-semibold no-underline">Manage plan</Link>}>
-            <div className="mb-2 flex justify-between text-sm"><span>{usage.plan?.name ?? "Free"} plan · {usage.seats} of {usage.max} seats</span><b>{pct}%</b></div>
-            <Bar value={pct} tone="teal-dark" label="Seats used" />
-            <p className="mt-3 text-[12.5px] text-muted">Interns, NYSC members, apprentices and casual workers count as half a seat.</p>
-          </Card>
+          {ctx.company.isGlomac ? null : (
+            <Card title="Plan usage" action={<Link href="/settings/billing" className="text-[13px] font-semibold no-underline">Manage plan</Link>}>
+              <div className="mb-2 flex justify-between text-sm"><span>{usage.plan?.name ?? "Free"} plan · {usage.seats} of {usage.max} seats</span><b>{pct}%</b></div>
+              <Bar value={pct} tone="teal-dark" label="Seats used" />
+              <p className="mt-3 text-[12.5px] text-muted">Interns, NYSC members, apprentices and casual workers count as half a seat.</p>
+            </Card>
+          )}
         </div>
       </div>
     </>

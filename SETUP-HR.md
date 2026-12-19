@@ -78,12 +78,9 @@ Every password is `Password123!`. Every Acme kiosk PIN is `1234`. New owners fro
 
 ## Paystack (online invoice payments)
 
-1. Open a Paystack business account. Test keys are available straight away; live keys come after Paystack verifies the business.
-2. In Vercel, HR app project → Settings → Environment Variables, add `PAYSTACK_SECRET_KEY` (`sk_test_…` to test, `sk_live_…` for real payments), then redeploy.
-3. In Paystack → Settings → API keys & webhooks, set the webhook URL to `https://<HR app address>/api/paystack/webhook`.
-4. Test: open an unpaid invoice in **Settings → Plan & billing**, press **Pay now**, and pay with one of Paystack's test cards. The invoice is marked paid, a receipt is emailed, and a read-only workspace reopens.
+Built. Add `PAYSTACK_SECRET_KEY` to **this** project in Vercel (`sk_test_…` to test, `sk_live_…` for real payments), redeploy, and paste `https://<HR app address>/api/paystack/webhook` into Paystack's webhook settings. Switching test → live is only a change of the key: no code changes. The owner console shows which mode is on.
 
-Every payment is double-checked with Paystack before an invoice is marked paid, webhook messages must carry Paystack's signature, and an invoice is never marked paid twice.
+Full steps, a test checklist and going live: [SETUP-PAYMENTS.md](SETUP-PAYMENTS.md).
 
 ## Company settings worth knowing
 
@@ -99,7 +96,7 @@ These parts are built but need an outside service before they work for real:
 
 - **Email** is built (`packages/email`) and goes out once the SMTP settings are set: see [SETUP-EMAIL.md](SETUP-EMAIL.md). Without them, emails are written to the server log (`[email:…]`) and test sites show links and codes on screen.
 - **SMS and WhatsApp** are switched off. Sign-in codes and two-factor codes are emailed instead. See "Planned: SMS and WhatsApp" in the README.
-- **Payments (Paystack).** Built. Add `PAYSTACK_SECRET_KEY` to the HR app (see below) and **Pay now** appears on unpaid invoices: card, bank transfer or USSD. Until then, invoices are paid by bank transfer and Glomac marks them paid in the owner console.
+- **Payments (Paystack).** Built. Add `PAYSTACK_SECRET_KEY` to the HR app (see [SETUP-PAYMENTS.md](SETUP-PAYMENTS.md)) and **Pay now** appears on unpaid invoices: card, bank transfer or USSD. Until then, invoices are paid by bank transfer and Glomac marks them paid in the owner console.
 - **File uploads.** Documents, CVs and logos keep their names only, not the files.
 - **Integrations** (Slack, accounting, bank, job boards and others) are "ask Glomac to connect" requests. WhatsApp and SMS are planned for later.
 - **Offline kiosk.** The clock-in tablet needs an internet connection.

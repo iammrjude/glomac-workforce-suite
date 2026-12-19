@@ -153,6 +153,8 @@ const companySchema = new Schema({
   storageMB: { type: Number, default: 0 },
   // Support can pause the automatic read-only lock while a payment problem is sorted out
   lockPausedUntil: { type: Date },
+  // Why the workspace is read-only or suspended: "billing" (unpaid, reopens when paid) or "console" (the Console Owner suspended it; only they reopen it)
+  lockReason: { type: String, enum: ["", "billing", "console"], default: "" },
   // When they became a client (sign-up date), and an agreed monthly price for Enterprise contracts
   customerSince: { type: Date },
   customPrice: { type: Number, default: 0 },

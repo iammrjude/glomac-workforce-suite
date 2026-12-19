@@ -1,18 +1,22 @@
 // apps/hr/lib/paystack.ts
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { Invoice } from "@workforce/db";
-import { invoiceTotal, recordInvoicePayment } from "@workforce/email";
+import { Invoice, Plan } from "@workforce/db";
+import { invoiceTotal, recordInvoicePayment, recordPaymentProblem } from "@workforce/email";
 
 /**
  * Paystack payments for Glomac invoices: card, bank transfer and USSD.
  * Setting (Vercel, HR workspace project): PAYSTACK_SECRET_KEY (sk_test_… for testing, sk_live_… for real payments).
  * Webhook URL for the Paystack dashboard: https://<HR workspace address>/api/paystack/webhook
  * Until the key is set, "Pay now" is hidden and invoices are paid by bank transfer as before.
+ * Switching from test to live is only a change of this key (and the webhook URL in Paystack's live settings): no code changes.
+ * Full steps: SETUP-PAYMENTS.md.
  */
 const API = "https://api.paystack.co";
 const key = () => (process.env.PAYSTACK_SECRET_KEY ?? "").trim();
 export const paystackReady = () => /^sk_(test|live)_\w+/.test(key());
+/** "off" (no key), "test" (sk_test_…: no real money) or "live" (sk_live_…: real payments). Read from the key, so nothing else needs changing. */
+export const paystackMode = (): "off" | "test" | "live" => (!paystackReady() ? "off" : key().startsWith("sk_live_") ? "live" : "test");
 
 /** Paystack's payment channels we offer. */
 const CHANNELS = ["card", "bank_transfer", "ussd", "bank"];
@@ -74,10 +78,23 @@ export function judgeTransaction(tx: PaystackTx, inv: { amount?: number | null; 
 export async function applyTransaction(tx: PaystackTx, by: string) {
   const number = invoiceOf(tx);
   const inv = await Invoice.findOne({ number });
-  if (!inv) return { ok: false, number, message: "We couldn’t find the invoice for this payment. Contact Glomac with the payment reference." };
+  if (!inv) {
+    // Money may have left their account: the Glomac team must see this.
+    if (tx.status === "success") await recordPaymentProblem({ number: "", reference: tx.reference, reason: `payment received for an unknown invoice ${number}`, by });
+    return { ok: false, number, message: "We couldn’t find the invoice for this payment. Contact Glomac with the payment reference." };
+  }
   const j = judgeTransaction(tx, inv);
-  if (!j.ok) return { ok: false, number, message: j.message };
-  if (j.already) return { ok: true, number, message: `Invoice ${number} is paid.` };
+  if (!j.ok) {
+    // An abandoned payment (closed the page) isn't a problem; a failed card or a wrong amount is.
+    if (tx.status === "success") await recordPaymentProblem({ number, reference: tx.reference, reason: `paid ₦${Math.round(tx.amount / 100).toLocaleString("en-NG")} ${tx.currency}, which doesn’t match the invoice`, by, companyId: inv.companyId });
+    else if (tx.status === "failed") await recordPaymentProblem({ number, reference: tx.reference, reason: "card or bank payment failed on Paystack", by, companyId: inv.companyId });
+    return { ok: false, number, message: j.message };
+  }
+  if (j.already) {
+    // Paystack's webhook often arrives before the person is back on our page: still tell them their new plan.
+    const plan = inv.kind === "plan_change" && inv.planKey ? await Plan.findOne({ key: inv.planKey }).select("name").lean() : null;
+    return { ok: true, number, message: `Payment received. Invoice ${number} is paid.`, planChanged: plan?.name ?? "" };
+  }
   const r = await recordInvoicePayment(inv, { method: j.method, paidAt: j.paidAt, reference: tx.reference, fee: j.fee, by });
   return { ok: true, number, message: `Payment received. Invoice ${number} is paid.`, planChanged: r.planChanged };
 }

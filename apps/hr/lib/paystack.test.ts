@@ -44,3 +44,17 @@ describe("Paystack", () => {
     assert.equal(r.ok && r.already, true);
   });
 });
+
+it("payment mode comes only from the key: off, test or live", async () => {
+  const { paystackMode, paystackReady } = await import("./paystack.ts");
+  const before = process.env.PAYSTACK_SECRET_KEY;
+  try {
+    for (const [key, mode] of [["", "off"], ["pk_test_abc", "off"], ["sk_test_abc123", "test"], [" sk_live_abc123 ", "live"]] as const) {
+      process.env.PAYSTACK_SECRET_KEY = key;
+      assert.equal(paystackMode(), mode, `key "${key}"`);
+      assert.equal(paystackReady(), mode !== "off");
+    }
+  } finally {
+    if (before === undefined) delete process.env.PAYSTACK_SECRET_KEY; else process.env.PAYSTACK_SECRET_KEY = before;
+  }
+});

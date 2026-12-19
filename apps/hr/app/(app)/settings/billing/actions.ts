@@ -15,6 +15,7 @@ import { getCtx } from "@/lib/session";
 export async function payInvoice(fd: FormData) {
   const ctx = await getCtx();
   if (ctx.role !== "owner" && ctx.role !== "hr") redirect("/no-access");
+  if (ctx.company.isGlomac) redirect("/settings/billing");
   const number = str(fd, "number");
   const back = number ? `/settings/billing/invoices/${number}` : "/settings/billing";
   if (!paystackReady()) fail(back, "Online payment isn’t switched on yet. Pay by bank transfer, using the invoice number as the reference.");

@@ -114,7 +114,7 @@ The HR web app, tablet and phone versions are one responsive web app (`apps/hr`)
 Designed but **not working yet**, because each needs an outside service:
 
 - **SMS and WhatsApp:** switched off for now; everything that needed SMS uses email instead. See [Planned: SMS and WhatsApp](#planned-sms-and-whatsapp).
-- **Payments:** Paystack is built. It switches on when `PAYSTACK_SECRET_KEY` is set (see [SETUP-HR.md](SETUP-HR.md)): card, bank transfer or USSD, marked paid automatically. Until then, invoices are paid by bank transfer and Glomac marks them paid in the owner console.
+- **Payments:** Paystack is built. It switches on when `PAYSTACK_SECRET_KEY` is set (see [SETUP-PAYMENTS.md](SETUP-PAYMENTS.md)): card, bank transfer or USSD, marked paid automatically. Test → live is a change of key only. Until then, invoices are paid by bank transfer and Glomac marks them paid in the owner console.
 - **Daily billing run and email worker:** built, but they only run once `CRON_SECRET` is set (see [SETUP-EMAIL.md](SETUP-EMAIL.md)).
 - **File storage:** CVs, letters, documents and logos keep their file names only.
 - **Offline kiosk:** not built (the tablet needs an internet connection).
@@ -311,6 +311,7 @@ glomac-workforce-suite/
 ├── SETUP-WEBSITE.md    # How to run and check the website
 ├── SETUP-HR.md         # How to run and check the HR app
 ├── SETUP-CONSOLE.md    # How to run and check the owner console
+├── SETUP-PAYMENTS.md   # Paystack: test mode, checklist, going live
 ├── SETUP-EMAIL.md      # How to set up email (Gmail now, a company address later) and the schedules
 ├── LICENSE
 └── README.md
@@ -328,7 +329,8 @@ glomac-workforce-suite/
 - [ ] Trademark and CAC name check for "Workforce Suite" (a US company sells a product called "WorkForce Suite"; always using "Workforce Suite by Glomac" helps tell them apart)
 - [ ] Hosting (for example Vercel) and the production MongoDB Atlas cluster
 - [ ] Gmail App Password now; later a company sending address (e.g. `notifications@theglomacgroup.com`) with SPF, DKIM and DMARC records
-- [ ] Paystack account: add `PAYSTACK_SECRET_KEY` and the webhook URL (see [SETUP-HR.md](SETUP-HR.md))
+- [ ] Paystack account: add `PAYSTACK_SECRET_KEY` and the webhook URL, run the test checklist, then go live (see [SETUP-PAYMENTS.md](SETUP-PAYMENTS.md))
+- [ ] Glomac's bank account, RC number and TIN in **Owner settings → Business details** (printed on invoices)
 - [ ] File storage for uploads (CVs, placement letters, documents and logos keep their file names only)
 - [ ] Run `npm run console-owner -w @workforce/db -- --plans-only` on the live database, then set real prices in the owner console
 - [ ] A `CRON_SECRET` on the owner console, so the daily run and the 15-minute email worker start

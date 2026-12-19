@@ -1,3 +1,4 @@
+// apps/hr/lib/actions.ts
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -10,7 +11,7 @@ export async function mutCtx(roles?: Role[]): Promise<Ctx> {
   if (ctx.role === "auditor") redirect("/no-access?why=read-only");
   if (roles && !roles.includes(ctx.role)) redirect("/no-access");
   if (ctx.company.status === "read_only" || ctx.company.status === "suspended") {
-    redirect("/settings/billing?err=" + encodeURIComponent("Your workspace is read-only until the overdue invoice is paid."));
+    redirect("/settings/billing?err=" + encodeURIComponent(ctx.company.lockReason === "console" ? "Your workspace is suspended. Contact Glomac support." : "Your workspace is read-only. Pay the overdue invoice, or choose a plan, and it unlocks straight away."));
   }
   return ctx;
 }

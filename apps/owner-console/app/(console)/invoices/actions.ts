@@ -41,6 +41,7 @@ export async function markPaid(fd: FormData) {
   const inv = await invoice(str(fd, "number"));
   const back = `/invoices/${inv.number}/paid`;
   if (inv.status === "paid") fail(`/invoices/${inv.number}`, "This invoice is already paid.");
+  if (inv.void) fail(`/invoices/${inv.number}`, "This invoice was cancelled. If they paid it anyway, create a new invoice for the amount and mark that one paid.");
   const method = METHODS.find((m) => m === str(fd, "method"));
   if (!method) fail(back, "Choose how they paid.");
   const paidAt = date(fd, "paidAt") ?? new Date();

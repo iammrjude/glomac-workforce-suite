@@ -91,13 +91,29 @@ CSV downloads: `/api/export/companies`, `/api/export/vat` and `/api/export/usage
 
    No trailing slash on the addresses. `NEXT_PUBLIC_…` values are built in, so redeploy after changing them.
 4. Deploy. `vercel.json` adds the daily run (05:00 UTC) and the email worker (every 15 minutes); they do nothing until `CRON_SECRET` is set.
-5. **Create the first console owner.** Don't seed the live database. Instead, from your computer, point `packages/db/.env.local` at the live database for a moment (`MONGODB_URI` and `NEXT_PUBLIC_CONSOLE_URL`), then run:
+5. **Set up a fresh live database.** Never seed the live database: the sample data adds fake companies and the public password `Password123!`. Instead, from your computer, point `packages/db/.env.local` at the live database for a moment (`MONGODB_URI`, `NEXT_PUBLIC_CONSOLE_URL` and `NEXT_PUBLIC_HR_URL`, all with the live values), then run these two commands in this order:
+
+   **a) The Console Owner and the plans.**
 
    ```bash
    npm run console-owner -w @workforce/db -- --email you@theglomacgroup.com --name "Your Name"
    ```
 
-   It prints an invitation link: open it and set your password. It also adds the **5 default plans** (Free, Small, Medium, Large, Enterprise) if they're missing. Put `packages/db/.env.local` back to your local database afterwards. The script refuses to run once the console has an active owner; invite everyone else from **Owner settings → Glomac team access**.
+   It prints an invitation link to the owner console: open it and set your password. It also adds the **5 default plans** (Free, Small, Medium, Large, Enterprise) if they're missing. The script refuses to run once the console has an active owner; invite everyone else from **Owner settings → Glomac team access**.
+
+   **b) Glomac's own HR workspace**, for Glomac's own staff.
+
+   ```bash
+   npm run console-owner -w @workforce/db -- --glomac-workspace --owner-email md@theglomacgroup.com --owner-name "Full Name" --hr-email hr@theglomacgroup.com --hr-name "Full Name"
+   ```
+
+   It creates **The Glomac Group** workspace (address `glomac`): never billed, all features on, and the Glomac Cooperative switched on. It prints one invitation link to the HR workspace for each person:
+   - **Company Owner (required)**, for example the Managing Director. Only the Company Owner gives the final payroll approval, chooses payroll deputies and can invite another Company Owner. On first sign-in they see the setup steps (departments, branches and so on).
+   - **HR Officer (optional)**. Leave out `--hr-email` and `--hr-name` and the Company Owner can invite them later in **Settings → Users**.
+
+   Each link is valid for 7 days. The script refuses to run if Glomac's workspace already exists, or if an email already has an account. Everyone else at Glomac is invited from inside the workspace, in **Settings → Users** or **People**.
+
+   Put `packages/db/.env.local` back to your local database afterwards.
 
    **Plans only.** If the console already has an owner but the live database has no plans (the Pricing page and sign-up show none), run:
 

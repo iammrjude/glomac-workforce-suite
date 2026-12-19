@@ -1,6 +1,7 @@
 // apps/hr/app/(app)/settings/billing/checkout/page.tsx
 import type { Metadata } from "next";
-import { Plan } from "@workforce/db";
+import { redirect } from "next/navigation";
+import { Plan, platformSettings } from "@workforce/db";
 import { Card, LinkBtn, Note, PageHead } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { naira, sp } from "@/lib/data";
@@ -13,14 +14,16 @@ export const metadata: Metadata = { title: "Change plan" };
 
 /** N3: choose a billing period and how to pay, then ask Glomac for an invoice. */
 export default async function CheckoutPage({ searchParams }: PageProps<"/settings/billing/checkout">) {
-  await requireRole(["owner", "hr"]);
+  const ctx = await requireRole(["owner", "hr"]);
+  if (ctx.company.isGlomac) redirect("/settings/billing");
   const q = await searchParams;
   const plans = await Plan.find({ active: true, priceMonthly: { $gt: 0 } }).sort({ priceMonthly: 1 }).lean();
   const plan = plans.find((p) => p.key === sp(q.plan)) ?? plans[0];
   if (!plan) return <Note>No plans are set up yet. Contact Glomac.</Note>;
   const yearly = sp(q.period) === "yearly";
   const amount = yearly ? plan.priceYearly : plan.priceMonthly;
-  const vat = Math.round(amount * 0.075);
+  const vatPct = (await platformSettings()).billing?.vatPercent ?? 7.5;
+  const vat = Math.round((amount * vatPct) / 100);
   const online = paystackReady();
   return (
     <form action={requestPlan} className="flex flex-col gap-5">
@@ -52,7 +55,7 @@ export default async function CheckoutPage({ searchParams }: PageProps<"/setting
         <Card title="Summary">
           <dl className="flex flex-col gap-2 text-[14px]">
             <div className="flex justify-between"><dt>{plan.name} plan · {yearly ? "yearly" : "monthly"}</dt><dd>{naira(amount)}</dd></div>
-            <div className="flex justify-between text-muted"><dt>VAT 7.5%</dt><dd>{naira(vat)}</dd></div>
+            <div className="flex justify-between text-muted"><dt>VAT {vatPct}%</dt><dd>{naira(vat)}</dd></div>
             <div className="mt-2 flex justify-between border-t border-line pt-3 font-display text-[18px] font-bold"><dt>Total</dt><dd>{naira(amount + vat)}</dd></div>
           </dl>
           <Submit className="mt-4 w-full">Request invoice for {naira(amount + vat)}</Submit>

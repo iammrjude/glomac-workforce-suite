@@ -1,8 +1,9 @@
+// apps/hr/lib/metrics.ts
 import "server-only";
 import type { Types } from "mongoose";
-import { Employee, Payslip, Plan, PayrollRun } from "@workforce/db";
+import { Employee, HALF_SEAT, Payslip, Plan, PayrollRun } from "@workforce/db";
 
-export const HALF_SEAT = ["intern", "nysc", "apprentice", "casual"];
+export { HALF_SEAT };
 
 /** Seats used: interns, NYSC members, apprentices and casual workers count as half a seat. */
 export async function seatUsage(companyId: Types.ObjectId, planKey: string) {

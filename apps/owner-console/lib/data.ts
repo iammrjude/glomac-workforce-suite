@@ -1,3 +1,4 @@
+// apps/owner-console/lib/data.ts
 import "server-only";
 import type { Types } from "mongoose";
 import { Company, Invoice, isValidId, oid, Plan, platformSettings, seatsByCompany, User, type CompanyDoc } from "@workforce/db";
@@ -107,4 +108,3 @@ export type PricingRules = { halfSeatTypes?: string[]; trialDays?: number; trial
 export const pricingOf = (s: { pricing?: unknown }) => (s.pricing ?? {}) as PricingRules;
 export const consoleUrl = () => (process.env.NEXT_PUBLIC_CONSOLE_URL ?? "http://localhost:3001").replace(/\/$/, "");
 /** Paystack isn’t wired in yet; change this when payments are connected. */
-export const gatewayText = () => "Paystack · not connected";

@@ -56,24 +56,32 @@ function TrialBanner({ ctx }: { ctx: Ctx }) {
 
 async function ReadOnlyBanner({ ctx }: { ctx: Ctx }) {
   if (ctx.company.status !== "read_only" && ctx.company.status !== "suspended") return null;
-  const inv = await Invoice.findOne({ companyId: ctx.company._id, status: "overdue" }).sort({ dueAt: 1 }).lean();
+  const byConsole = ctx.company.status === "suspended" && ctx.company.lockReason === "console";
+  // The oldest real overdue invoice (not a cancelled one, and not an optional plan request)
+  const inv = byConsole ? null : await Invoice.findOne({ companyId: ctx.company._id, status: "overdue", void: { $ne: true }, kind: { $ne: "plan_change" } }).sort({ dueAt: 1 }).lean();
   const days = inv?.dueAt ? Math.max(1, Math.floor((nowMs() - new Date(inv.dueAt).getTime()) / 864e5)) : null;
   const amount = inv ? naira((inv.amount ?? 0) + (inv.vat ?? 0)) : null;
   const admin = ctx.role === "owner" || ctx.role === "hr";
+  const title = ctx.company.status === "suspended" ? "Your workspace is suspended" : "Your workspace is read-only";
+  const why = byConsole
+    ? "Glomac has suspended this workspace. Contact Glomac support to talk about it. "
+    : inv ? `Invoice ${inv.number} (${amount}) is ${days} day${days === 1 ? "" : "s"} overdue. `
+    : "Your free trial has ended. Choose a plan to unlock everything. ";
   return (
     <div className="flex flex-wrap items-center gap-4 rounded-[14px] border border-[#f1c7ba] bg-coral-50 px-5 py-4 text-[#a23f22]">
       <Lock size={20} aria-hidden />
       <div className="min-w-0 flex-1">
-        <b className="block text-[15px]">Your workspace is read-only</b>
+        <b className="block text-[15px]">{title}</b>
         <span className="text-[13px]">
-          {inv ? `Invoice ${inv.number} (${amount}) is ${days} day${days === 1 ? "" : "s"} overdue. ` : "A bill is overdue. "}
-          Staff can still sign in, see payslips and clock in, but nothing can be changed until it’s paid.
+          {why}
+          Staff can still sign in, see payslips and clock in, but nothing can be changed{byConsole ? "." : " until it’s paid. Nothing has been deleted."}
         </span>
       </div>
       {admin ? (
         <div className="flex flex-wrap gap-2.5">
-          <Link href="/settings/billing#invoices" className="btn bs">View invoice</Link>
-          <Link href="/billing/checkout?pay=overdue" className="btn bdanger">{amount ? `Pay ${amount} now` : "Pay now"}</Link>
+          {byConsole ? <Link href="/settings/support" className="btn bs">Contact Glomac support</Link>
+            : inv ? <><Link href="/settings/billing" className="btn bs">Plan and billing</Link><Link href={`/settings/billing/invoices/${inv.number}`} className="btn bdanger">Pay {amount} now</Link></>
+            : <Link href="/settings/billing" className="btn bdanger">Choose a plan</Link>}
         </div>
       ) : null}
     </div>
