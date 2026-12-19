@@ -1,7 +1,9 @@
+// packages/ui/src/client-components.tsx
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
+import { Eye, EyeOff } from "lucide-react";
 import { cn } from "./format.ts";
 
 const V = {
@@ -57,5 +59,24 @@ export function CopyButton({ text, children = "Copy link" }: { text: string; chi
     >
       {done ? "Copied" : children}
     </button>
+  );
+}
+
+/**
+ * A password box with an eye button to show or hide what was typed. Takes the same props as an <input>
+ * (id, name, autoComplete, required and so on). Used on every sign-in and password form.
+ */
+export function PasswordInput({ className, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="relative">
+      <input {...props} type={shown ? "text" : "password"} autoCapitalize="none" autoCorrect="off" spellCheck={false} className={cn(className, "pr-11")} />
+      <button
+        type="button" onClick={() => setShown((s) => !s)} aria-label={shown ? "Hide password" : "Show password"} aria-pressed={shown} title={shown ? "Hide password" : "Show password"}
+        className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-[10px] text-[#6b7587] hover:text-navy focus-visible:outline-2 focus-visible:outline-teal"
+      >
+        {shown ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+      </button>
+    </div>
   );
 }

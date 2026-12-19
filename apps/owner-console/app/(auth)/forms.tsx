@@ -1,9 +1,11 @@
+// apps/owner-console/app/(auth)/forms.tsx
 "use client";
 
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { AlertTriangle } from "lucide-react";
 import { acceptInvite, signIn, type AuthState } from "./actions";
+import { PasswordInput } from "@workforce/ui/client";
 
 function Go({ children, pending }: { children: React.ReactNode; pending: string }) {
   const s = useFormStatus();
@@ -25,7 +27,7 @@ export function SignInForm() {
       </div>
       <div className="field">
         <label htmlFor="password">Password</label>
-        <input id="password" name="password" type="password" autoComplete="current-password" className="inp" required />
+        <PasswordInput id="password" name="password" autoComplete="current-password" className="inp" required />
       </div>
       <Go pending="Signing in…">Sign in</Go>
     </form>
@@ -40,12 +42,12 @@ export function InviteForm({ token }: { token: string }) {
       <ErrorLine text={state.error} />
       <div className="field">
         <label htmlFor="password">New password</label>
-        <input id="password" name="password" type="password" autoComplete="new-password" className="inp" required aria-describedby="pw-hint" />
+        <PasswordInput id="password" name="password" autoComplete="new-password" className="inp" required aria-describedby="pw-hint" />
         <span id="pw-hint" className="hint">At least 12 characters, with letters, numbers and a symbol.</span>
       </div>
       <div className="field">
         <label htmlFor="confirm">Type it again</label>
-        <input id="confirm" name="confirm" type="password" autoComplete="new-password" className="inp" required />
+        <PasswordInput id="confirm" name="confirm" autoComplete="new-password" className="inp" required />
       </div>
       <Go pending="Saving…">Set password and sign in</Go>
     </form>

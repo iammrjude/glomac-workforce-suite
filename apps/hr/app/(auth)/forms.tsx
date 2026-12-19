@@ -6,6 +6,7 @@ import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { AlertTriangle, Mail } from "lucide-react";
 import { acceptInvite, forgotPassword, requestCode, resetPassword, signIn, verifyCode, type AuthState } from "./actions";
+import { PasswordInput } from "@workforce/ui/client";
 
 function Go({ children, pending = "Please wait…" }: { children: React.ReactNode; pending?: string }) {
   const s = useFormStatus();
@@ -31,7 +32,7 @@ export function SignInForm() {
         </div>
         <div className="field">
           <div className="flex items-center justify-between"><label htmlFor="password">Password</label><Link href="/forgot-password" className="text-[12.5px] font-semibold no-underline">Forgot password?</Link></div>
-          <input id="password" name="password" type="password" autoComplete="current-password" placeholder="Enter your password" className="inp" required />
+          <PasswordInput id="password" name="password" autoComplete="current-password" placeholder="Enter your password" className="inp" required />
         </div>
         <label className="flex items-center gap-2.5 text-[13px]"><input type="checkbox" name="remember" defaultChecked className="size-4 accent-teal" />Keep me signed in on this computer</label>
         <Go pending="Signing in…">Sign in</Go>
@@ -117,7 +118,7 @@ export function ResetForm({ token }: { token: string }) {
       <ErrorLine text={state.error} />
       <div className="field">
         <label htmlFor="password">New password</label>
-        <input id="password" name="password" type="password" autoComplete="new-password" className="inp" value={pw} onChange={(e) => setPw(e.target.value)} required />
+        <PasswordInput id="password" name="password" autoComplete="new-password" className="inp" value={pw} onChange={(e) => setPw(e.target.value)} required />
         {pw ? (
           <div className="flex items-center gap-2.5">
             <div className="grid flex-1 grid-cols-4 gap-1">{[0, 1, 2, 3].map((i) => <span key={i} className={`h-1.5 rounded-full ${i < score ? (score >= 3 ? "bg-teal" : "bg-gold") : "bg-line"}`} />)}</div>
@@ -127,7 +128,7 @@ export function ResetForm({ token }: { token: string }) {
       </div>
       <div className="field">
         <label htmlFor="confirm">Confirm password</label>
-        <input id="confirm" name="confirm" type="password" autoComplete="new-password" placeholder="Type it again" className="inp" required />
+        <PasswordInput id="confirm" name="confirm" autoComplete="new-password" placeholder="Type it again" className="inp" required />
       </div>
       <Rules pw={pw} />
       <Go pending="Saving…">Save new password</Go>
@@ -152,7 +153,7 @@ export function InviteForm({ token, name, email }: { token: string; name: string
       </div>
       <div className="field">
         <label htmlFor="password">Create a password</label>
-        <input id="password" name="password" type="password" autoComplete="new-password" placeholder="10+ characters" className="inp" value={pw} onChange={(e) => setPw(e.target.value)} required />
+        <PasswordInput id="password" name="password" autoComplete="new-password" placeholder="10+ characters" className="inp" value={pw} onChange={(e) => setPw(e.target.value)} required />
       </div>
       {pw ? <Rules pw={pw} /> : null}
       <Go pending="Activating…">Activate my account</Go>

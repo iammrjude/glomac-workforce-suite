@@ -1,9 +1,11 @@
+// apps/hr/components/shell/nav-client.tsx
 "use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChevronRight, Menu, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { ChevronRight, LogOut, Menu, X } from "lucide-react";
 import type { NavGroup, NavItem } from "@/lib/nav";
 import { NavIcon } from "./icons";
 
@@ -72,8 +74,9 @@ export function MobileMenu({ groups, counts, company, person }: { groups: NavGro
       <button type="button" className="ibtn grid size-10 place-items-center rounded-[10px] border border-line bg-white text-[#3a4456]" aria-label="Open menu" aria-expanded={open} onClick={() => setOpen(true)}>
         <Menu size={20} aria-hidden />
       </button>
-      {open ? (
-        <div className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-surface" role="dialog" aria-modal="true" aria-label="Menu">
+      {/* Drawn straight into <body>, not inside the sticky header: otherwise the bottom tab bar sits on top of it and hides Sign out. */}
+      {open ? createPortal(
+        <div className="fixed inset-0 z-60 flex flex-col overflow-y-auto overscroll-contain bg-surface" role="dialog" aria-modal="true" aria-label="Menu">
           <div className="bg-brand px-4 pb-4 pt-3 text-white">
             <div className="flex items-center gap-3">
               <span className="grid size-9 place-items-center rounded-[10px] bg-brand-highlight font-display text-sm font-extrabold text-brand">{company.initials}</span>
@@ -85,7 +88,7 @@ export function MobileMenu({ groups, counts, company, person }: { groups: NavGro
               <div className="min-w-0"><b className="block truncate text-[15px]">{person.name}</b><span className="block truncate text-[13px] text-[#c9d2e3]">{person.title}</span></div>
             </div>
           </div>
-          <div className="flex flex-col gap-3 p-3 pb-10">
+          <div className="flex flex-col gap-3 p-3 pb-[calc(2rem+env(safe-area-inset-bottom))]">
             {groups.map((g) => (
               <nav key={g.label} aria-label={g.label} className="overflow-hidden rounded-[14px] border border-line bg-white">
                 <div className="border-b border-[#eef0f3] px-3.5 pb-1.5 pt-3 text-[11px] font-bold uppercase tracking-[.08em] text-muted">{g.label}</div>
@@ -102,11 +105,12 @@ export function MobileMenu({ groups, counts, company, person }: { groups: NavGro
                 })}
               </nav>
             ))}
-            <form action="/sign-out" method="post" className="px-1">
-              <button className="btn bs w-full" type="submit">Sign out</button>
+            <form action="/sign-out" method="post" className="mt-1">
+              <button className="btn h-12 w-full gap-2 rounded-[14px] border border-coral/40 bg-white text-[15px] font-semibold text-coral hover:bg-coral-50" type="submit"><LogOut size={18} aria-hidden />Sign out</button>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </>
   );

@@ -1,3 +1,4 @@
+// apps/hr/app/(app)/me/profile/view.tsx
 import { Pencil } from "lucide-react";
 import { Employee, type EmployeeDoc } from "@workforce/db";
 import { Avatar, Badge, Card, KV, LinkBtn } from "@/components/ui";
@@ -7,6 +8,7 @@ import type { Ctx } from "@/lib/session";
 import { ROLE_LABEL } from "@/lib/session";
 import { ago } from "@/lib/time";
 import { changePassword, requestPayChange } from "../actions";
+import { PasswordInput } from "@workforce/ui/client";
 
 /** B9: my own details, pay details and sign-in settings. */
 export async function MyProfile({ ctx, e }: { ctx: Ctx; e: EmployeeDoc | null }) {
@@ -47,9 +49,9 @@ export async function MyProfile({ ctx, e }: { ctx: Ctx; e: EmployeeDoc | null })
           <details className="mt-4">
             <summary className="cursor-pointer text-[13px] font-semibold text-teal">Change password</summary>
             <form action={changePassword} className="mt-3 flex flex-col gap-3">
-              <div className="field"><label htmlFor="current">Current password</label><input id="current" name="current" type="password" autoComplete="current-password" required className="inp" /></div>
-              <div className="field"><label htmlFor="password">New password</label><input id="password" name="password" type="password" autoComplete="new-password" minLength={10} required className="inp" /><span className="hint">At least 10 characters</span></div>
-              <div className="field"><label htmlFor="confirm">New password again</label><input id="confirm" name="confirm" type="password" autoComplete="new-password" required className="inp" /></div>
+              <div className="field"><label htmlFor="current">Current password</label><PasswordInput id="current" name="current" autoComplete="current-password" required className="inp" /></div>
+              <div className="field"><label htmlFor="password">New password</label><PasswordInput id="password" name="password" autoComplete="new-password" minLength={10} required className="inp" /><span className="hint">At least 10 characters</span></div>
+              <div className="field"><label htmlFor="confirm">New password again</label><PasswordInput id="confirm" name="confirm" autoComplete="new-password" required className="inp" /></div>
               <Submit small className="self-start">Change password</Submit>
             </form>
           </details>
